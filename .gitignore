@@ -1,0 +1,12 @@
+# Datasets and raw logs never go in Git
+datasets/
+*.log
+*.evtx
+*.zip
+
+# Local and secrets
+.env
+*.pem
+*.key
+.DS_Store
+__pycache__/
