@@ -7,6 +7,7 @@ permissions:
   contents: read
 jobs:
   validate-and-test:
+    name: Validate detections and unit tests
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -15,4 +16,28 @@ jobs:
       - name: Validate detections
         run: python3 -m lab validate
       - name: Unit tests
-        run: python3 -m pytest -q
+        run: python3 -m pytest -q -rs
+
+  kql-tests:
+    name: Detection tests in the Kusto emulator
+    needs: validate-and-test
+    runs-on: ubuntu-latest
+    env:
+      KUSTO_URI: http://localhost:8080
+      KUSTO_DATA_HOST: ${{ github.workspace }}/.kusto
+      KUSTO_DATA_CONTAINER: /kustodata
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Start the Kusto emulator (Microsoft's KQL engine in Docker)
+        run: |
+          mkdir -p "$KUSTO_DATA_HOST"
+          docker run -d --name kusto -e ACCEPT_EULA=Y -m 4G -p 8080:8080 \
+            -v "$KUSTO_DATA_HOST:$KUSTO_DATA_CONTAINER" \
+            mcr.microsoft.com/azuredataexplorer/kustainer-linux:latest
+      - name: Install dependencies
+        run: python3 -m pip install -r requirements.txt
+      - name: Run detection queries against attack and normal fixtures
+        run: python3 -m pytest -v -rs tests/test_kql_engine.py tests/test_detections_kql.py
+      - name: Emulator log (only if something failed)
+        if: failure()
+        run: docker logs kusto 2>&1 | tail -150

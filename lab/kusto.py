@@ -1,0 +1,111 @@
+"""Minimal client for the Kusto emulator, used to run detection KQL in tests.
+
+The emulator is Microsoft's free Docker image of the Kusto query engine (the same
+query language Sentinel uses). It needs no Azure account and no credentials, so
+detection tests run in GitHub Actions on every pull request.
+
+Only the standard library is used: two REST endpoints are enough.
+  POST /v1/rest/mgmt   control commands (create table, ingest)
+  POST /v1/rest/query  queries
+"""
+
+from __future__ import annotations
+
+import json
+import re
+import time
+import urllib.error
+import urllib.request
+from pathlib import Path
+
+from lab.parse import COLUMNS
+
+DEFAULT_DB = "NetDefaultDB"  # the database the emulator starts with
+
+
+class KustoError(RuntimeError):
+    """The engine rejected a command or query."""
+
+
+def table_name(fixture: Path) -> str:
+    """fixtures/T1003.001/attack.json -> Fixture_T1003_001_attack"""
+    return "Fixture_" + re.sub(r"[^A-Za-z0-9]", "_", f"{fixture.parent.name}_{fixture.stem}")
+
+
+def create_table_command(name: str) -> str:
+    cols = ", ".join(f"['{col}']:{kql_type}" for col, kql_type in COLUMNS)
+    return f".create table ['{name}'] ({cols})"
+
+
+def ingestion_mapping() -> str:
+    """JSON mapping: every column is read from the property with the same name."""
+    mapping = [{"column": col, "Properties": {"Path": f"$['{col}']"}} for col, _ in COLUMNS]
+    return json.dumps(mapping, separators=(",", ":"))
+
+
+def ingest_command(name: str, container_path: str) -> str:
+    return (f".ingest into table ['{name}'] (@'{container_path}') "
+            f"with (format='json', ingestionMapping='{ingestion_mapping()}')")
+
+
+def write_json_lines(fixture: Path, out_dir: Path) -> Path:
+    """The engine ingests one JSON object per line; fixtures are JSON arrays."""
+    rows = json.loads(fixture.read_text(encoding="utf-8"))
+    out_dir.mkdir(parents=True, exist_ok=True)
+    out = out_dir / f"{table_name(fixture)}.jsonl"
+    out.write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows), encoding="utf-8")
+    return out
+
+
+def wrap_query(table: str, detection_query: str) -> str:
+    """Point the detection at a fixture table instead of LabWinEvent_CL, and count results."""
+    return f"let LabWinEvent_CL = ['{table}'];\n{detection_query.rstrip().rstrip(';')}\n| count"
+
+
+class Emulator:
+    def __init__(self, uri: str, database: str = DEFAULT_DB, timeout: float = 120):
+        self.uri = uri.rstrip("/")
+        self.database = database
+        self.timeout = timeout
+
+    def _post(self, path: str, csl: str) -> dict:
+        body = json.dumps({"db": self.database, "csl": csl}).encode()
+        req = urllib.request.Request(f"{self.uri}{path}", data=body,
+                                     headers={"Content-Type": "application/json; charset=utf-8"})
+        try:
+            with urllib.request.urlopen(req, timeout=self.timeout) as resp:
+                return json.loads(resp.read())
+        except urllib.error.HTTPError as exc:
+            detail = exc.read().decode(errors="replace")
+            raise KustoError(f"{exc.code} from engine:\n{detail[:2000]}\n--- command ---\n{csl[:1500]}") from exc
+
+    def mgmt(self, csl: str) -> list[list]:
+        return self._post("/v1/rest/mgmt", csl)["Tables"][0]["Rows"]
+
+    def query(self, csl: str) -> list[list]:
+        return self._post("/v1/rest/query", csl)["Tables"][0]["Rows"]
+
+    def wait_until_ready(self, seconds: float = 300) -> None:
+        deadline = time.monotonic() + seconds
+        last = None
+        while time.monotonic() < deadline:
+            try:
+                self.mgmt(".show databases")
+                return
+            except (urllib.error.URLError, ConnectionError, KustoError, OSError) as exc:
+                last = exc
+                time.sleep(3)
+        raise TimeoutError(f"Kusto emulator not ready after {seconds}s: {last}")
+
+    def load_fixture(self, fixture: Path, host_dir: Path, container_dir: str) -> str:
+        """Create a table for the fixture and ingest it. Returns the table name."""
+        name = table_name(fixture)
+        jsonl = write_json_lines(fixture, host_dir)
+        self.mgmt(f".drop table ['{name}'] ifexists")
+        self.mgmt(create_table_command(name))
+        self.mgmt(ingest_command(name, f"{container_dir.rstrip('/')}/{jsonl.name}"))
+        return name
+
+    def count(self, table: str, detection_query: str) -> int:
+        rows = self.query(wrap_query(table, detection_query))
+        return int(rows[0][0])
