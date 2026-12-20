@@ -1,0 +1,17 @@
+# Runs the same checks as CI before each commit.
+# Setup once: pip install pre-commit && pre-commit install
+repos:
+  - repo: local
+    hooks:
+      - id: lab-validate
+        name: validate detections
+        entry: python3 -m lab validate
+        language: system
+        pass_filenames: false
+        files: ^(detections/|schemas/|lab/)
+      - id: unit-tests
+        name: unit tests
+        entry: python3 -m pytest -q
+        language: system
+        pass_filenames: false
+        files: ^(lab/|tests/|schemas/)

@@ -1,0 +1,115 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/MohammedAlareimi/detection-lab/schemas/detection.schema.json",
+  "title": "Detection",
+  "description": "One detection, written once, with a query per SIEM. See docs/detection-format.md.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "name", "status", "description", "author", "created", "modified",
+               "attack", "severity", "data_sources", "queries", "tests",
+               "false_positives", "blind_spots", "changelog"],
+  "properties": {
+    "id": {"type": "string", "pattern": "^DL-[0-9]{4}$", "description": "Stable, human-readable ID, never reused."},
+    "name": {"type": "string", "minLength": 10, "maxLength": 120},
+    "status": {"enum": ["draft", "experimental", "production", "rejected"]},
+    "description": {"type": "string", "minLength": 30},
+    "author": {"type": "string"},
+    "created": {"type": "string", "format": "date"},
+    "modified": {"type": "string", "format": "date"},
+    "attack": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["tactics", "techniques"],
+      "properties": {
+        "tactics": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"$ref": "#/$defs/tactic"}},
+        "techniques": {"type": "array", "minItems": 1, "uniqueItems": true,
+                       "items": {"type": "string", "pattern": "^T[0-9]{4}(\\.[0-9]{3})?$"}}
+      }
+    },
+    "severity": {"enum": ["Informational", "Low", "Medium", "High"]},
+    "data_sources": {
+      "type": "array", "minItems": 1,
+      "items": {
+        "type": "object", "additionalProperties": false, "required": ["table", "events"],
+        "properties": {
+          "table": {"type": "string"},
+          "events": {"type": "string", "description": "e.g. Sysmon Event ID 10 (ProcessAccess)"}
+        }
+      }
+    },
+    "queries": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["sentinel"],
+      "properties": {
+        "sentinel": {"oneOf": [{"type": "null"}, {"$ref": "#/$defs/sentinelQuery"}]},
+        "splunk": {"oneOf": [{"type": "null"}, {"$ref": "#/$defs/simpleQuery"}]},
+        "elastic": {"oneOf": [{"type": "null"}, {"$ref": "#/$defs/simpleQuery"}]}
+      }
+    },
+    "tests": {
+      "type": "array", "minItems": 2,
+      "items": {
+        "type": "object", "additionalProperties": false, "required": ["name", "kind", "fixture", "expect"],
+        "properties": {
+          "name": {"type": "string"},
+          "kind": {"enum": ["attack", "benign"]},
+          "fixture": {"type": "string", "pattern": "^fixtures/.+\\.json$"},
+          "expect": {
+            "type": "object", "additionalProperties": false,
+            "properties": {
+              "count": {"type": "integer", "minimum": 0},
+              "min": {"type": "integer", "minimum": 1}
+            },
+            "minProperties": 1, "maxProperties": 1
+          }
+        }
+      }
+    },
+    "false_positives": {"type": "array", "items": {"type": "string"}},
+    "blind_spots": {"type": "array", "items": {"type": "string"}},
+    "references": {"type": "array", "items": {"type": "string", "format": "uri"}},
+    "changelog": {
+      "type": "array", "minItems": 1,
+      "items": {
+        "type": "object", "additionalProperties": false, "required": ["date", "change"],
+        "properties": {"date": {"type": "string", "format": "date"}, "change": {"type": "string"}}
+      }
+    }
+  },
+  "$defs": {
+    "tactic": {"enum": ["Reconnaissance", "ResourceDevelopment", "InitialAccess", "Execution", "Persistence",
+                        "PrivilegeEscalation", "DefenseEvasion", "CredentialAccess", "Discovery",
+                        "LateralMovement", "Collection", "CommandAndControl", "Exfiltration", "Impact"]},
+    "sentinelQuery": {
+      "type": "object", "additionalProperties": false,
+      "required": ["query", "frequency", "period", "trigger"],
+      "properties": {
+        "query": {"type": "string", "minLength": 10},
+        "frequency": {"type": "string", "pattern": "^[0-9]+[mhd]$"},
+        "period": {"type": "string", "pattern": "^[0-9]+[mhd]$"},
+        "trigger": {
+          "type": "object", "additionalProperties": false, "required": ["operator", "threshold"],
+          "properties": {
+            "operator": {"enum": ["gt", "lt", "eq", "ne"]},
+            "threshold": {"type": "integer", "minimum": 0}
+          }
+        },
+        "entities": {
+          "type": "array",
+          "items": {
+            "type": "object", "additionalProperties": false, "required": ["type", "column"],
+            "properties": {
+              "type": {"enum": ["Account", "Host", "Process", "IP", "File"]},
+              "column": {"type": "string"}
+            }
+          }
+        }
+      }
+    },
+    "simpleQuery": {
+      "type": "object", "additionalProperties": false, "required": ["query"],
+      "properties": {"query": {"type": "string", "minLength": 10}}
+    }
+  }
+}

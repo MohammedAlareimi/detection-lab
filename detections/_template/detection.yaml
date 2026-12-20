@@ -1,0 +1,47 @@
+# Copy this folder to detections/<technique>-<short-name>/ and fill in every field.
+# Format reference: docs/detection-format.md. Schema: schemas/detection.schema.json.
+id: DL-0000
+name: Short description of the behaviour this catches
+status: draft                 # draft | experimental | production | rejected
+description: >
+  What the detection catches, why it matters, and the idea behind the logic.
+author: Mohammed Alareimi
+created: 2026-12-20
+modified: 2026-12-20
+attack:
+  tactics: [CredentialAccess]
+  techniques: [T1003.001]
+severity: Medium              # Informational | Low | Medium | High
+data_sources:
+  - table: LabWinEvent_CL
+    events: Sysmon Event ID 10 (ProcessAccess)
+queries:
+  sentinel:
+    query: |
+      LabWinEvent_CL
+      | where EventID == 10
+    frequency: 1h
+    period: 1h
+    trigger: {operator: gt, threshold: 0}
+    entities:
+      - {type: Host, column: Computer}
+  splunk: null                # added in Phase 2
+  elastic: null               # added in Phase 3
+tests:
+  - name: Fires on the attack sample
+    kind: attack
+    fixture: fixtures/T1003.001/attack.json
+    expect: {min: 1}
+  - name: Silent on normal activity
+    kind: benign
+    fixture: fixtures/T1003.001/benign.json
+    expect: {count: 0}
+false_positives:
+  - Who legitimately does this, and how the rule handles it
+blind_spots:
+  - What this rule cannot see, and what telemetry would close the gap
+references:
+  - https://attack.mitre.org/techniques/T1003/001/
+changelog:
+  - date: 2026-12-20
+    change: Created

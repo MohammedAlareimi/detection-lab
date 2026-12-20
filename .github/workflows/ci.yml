@@ -1,13 +1,18 @@
 name: CI
 on:
   push:
+    branches: [main]
   pull_request:
 permissions:
   contents: read
 jobs:
-  validate:
+  validate-and-test:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - run: pip install pyyaml
-      - run: python3 scripts/validate_rules.py
+      - name: Install dependencies
+        run: python3 -m pip install -r requirements.txt
+      - name: Validate detections
+        run: python3 -m lab validate
+      - name: Unit tests
+        run: python3 -m pytest -q
