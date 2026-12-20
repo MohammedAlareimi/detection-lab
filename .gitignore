@@ -10,3 +10,12 @@ datasets/
 *.key
 .DS_Store
 __pycache__/
+
+# Python
+.venv/
+.pytest_cache/
+*.egg-info/
+
+# Never commit anything identifying a tenant or subscription
+*.parameters.local.json
+private/

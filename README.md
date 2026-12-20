@@ -1,23 +1,31 @@
 # detection-lab
 
-ATT&CK-mapped detections as code, tested in CI and deployed to Microsoft Sentinel, then Splunk, then Elastic.
+SIEM engineering lab: ATT&CK-mapped detections as code, each tested automatically against real public attack data, deployed to Microsoft Sentinel with Bicep and GitHub Actions, then taken through Splunk and Elastic from the same files.
 
-**Status:** Phase 0 (setup). Private until Phase 1 is finished.
+**Status:** building Phase 1 (Sentinel). The full README, architecture diagram and results table arrive with the first complete detection.
 
 ## Layout
 
 | Path | What lives there |
 |---|---|
-| `rules/sentinel/` | Sentinel scheduled analytics rules, one YAML file per rule |
-| `rules/_template.yaml` | Copy this to start a new rule |
-| `tests/` | Test cases per rule (added in Phase 1) |
-| `scripts/validate_rules.py` | Checks every rule has the required fields |
-| `docs/techniques.md` | The 8 ATT&CK techniques in scope |
+| `detections/` | One folder per detection: `detection.yaml`, Sigma version, write-up |
+| `fixtures/` | Small attack and normal-activity samples the tests run against |
+| `lab/` | Python tooling (`python3 -m lab validate`, more commands coming) |
+| `schemas/` | JSON Schema for detection files |
+| `tests/` | Unit tests for the tooling, and detection tests |
+| `infra/sentinel/` | Bicep for the Sentinel environment |
+| `docs/` | Detection format, techniques in scope, architecture |
 
-Datasets are kept outside the repo (see `.gitignore`).
+## Run the checks
 
-## Adding a rule
+```
+python3 -m pip install -r requirements.txt
+python3 -m lab validate
+python3 -m pytest -q
+```
 
-1. Copy `rules/_template.yaml` to `rules/sentinel/<technique>-<short-name>.yaml`.
-2. Fill in every field.
-3. Run `python3 scripts/validate_rules.py` before pushing. CI runs it too.
+CI runs the same checks on every pull request.
+
+## Ground rules
+- Public datasets only. Nothing from any employer, ever.
+- Every claim in this repo links to a test, a pull request or evidence.
