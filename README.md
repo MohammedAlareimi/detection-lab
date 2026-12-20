@@ -10,7 +10,7 @@ SIEM engineering lab: ATT&CK-mapped detections as code, each tested automaticall
 |---|---|
 | `detections/` | One folder per detection: `detection.yaml`, Sigma version, write-up |
 | `fixtures/` | Small attack and normal-activity samples the tests run against |
-| `lab/` | Python tooling (`python3 -m lab validate`, more commands coming) |
+| `lab/` | Python tooling: `validate`, `parse` (Windows XML to table rows), `fixtures build` |
 | `schemas/` | JSON Schema for detection files |
 | `tests/` | Unit tests for the tooling, and detection tests |
 | `infra/sentinel/` | Bicep for the Sentinel environment |
