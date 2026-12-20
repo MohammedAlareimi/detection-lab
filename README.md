@@ -14,7 +14,7 @@ SIEM engineering lab: ATT&CK-mapped detections as code, each tested automaticall
 | `schemas/` | JSON Schema for detection files |
 | `tests/` | Unit tests for the tooling, and detection tests |
 | `infra/sentinel/` | Bicep for the Sentinel environment |
-| `docs/` | Detection format, techniques in scope, architecture |
+| `docs/` | Detection format, how testing works, techniques in scope |
 
 ## Run the checks
 
@@ -24,7 +24,7 @@ python3 -m lab validate
 python3 -m pytest -q
 ```
 
-CI runs the same checks on every pull request.
+CI runs the same checks on every pull request, then runs every detection against attack and normal-activity samples in Microsoft's Kusto emulator. See [docs/testing.md](docs/testing.md).
 
 ## Ground rules
 - Public datasets only. Nothing from any employer, ever.

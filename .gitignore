@@ -19,3 +19,6 @@ __pycache__/
 # Never commit anything identifying a tenant or subscription
 *.parameters.local.json
 private/
+
+# Kusto emulator working files (generated in CI)
+.kusto/
