@@ -22,7 +22,14 @@ def test_create_table_has_every_column_and_type():
 def test_mapping_covers_every_column():
     mapping = json.loads(kusto.ingestion_mapping())
     assert [m["column"] for m in mapping] == [c for c, _ in COLUMNS]
-    assert "'" not in kusto.ingestion_mapping().replace("['", "").replace("']", "")
+    # The mapping is embedded in a single-quoted KQL string, so it must contain no single quotes.
+    assert "'" not in kusto.ingestion_mapping()
+
+
+def test_ingest_commands_are_well_quoted():
+    for cmd in (kusto.ingest_command("T", "/kustodata/T.jsonl"), kusto.ingest_inline_command("T", "{}\n")):
+        head = cmd.split("<|")[0]
+        assert head.count("'") % 2 == 0, head
 
 
 def test_json_lines_round_trip(tmp_path):

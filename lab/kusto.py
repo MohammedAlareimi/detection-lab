@@ -39,13 +39,20 @@ def create_table_command(name: str) -> str:
 
 def ingestion_mapping() -> str:
     """JSON mapping: every column is read from the property with the same name."""
-    mapping = [{"column": col, "Properties": {"Path": f"$['{col}']"}} for col, _ in COLUMNS]
+    # Column names are plain identifiers, so dot paths ($.Name) are safe, and the
+    # mapping contains no single quotes (it sits inside a single-quoted KQL string).
+    mapping = [{"column": col, "Properties": {"Path": f"$.{col}"}} for col, _ in COLUMNS]
     return json.dumps(mapping, separators=(",", ":"))
 
 
 def ingest_command(name: str, container_path: str) -> str:
     return (f".ingest into table ['{name}'] (@'{container_path}') "
             f"with (format='json', ingestionMapping='{ingestion_mapping()}')")
+
+
+def ingest_inline_command(name: str, jsonl_text: str) -> str:
+    return (f".ingest inline into table ['{name}'] "
+            f"with (format='json', ingestionMapping='{ingestion_mapping()}') <|\n{jsonl_text}")
 
 
 def write_json_lines(fixture: Path, out_dir: Path) -> Path:
@@ -103,7 +110,15 @@ class Emulator:
         jsonl = write_json_lines(fixture, host_dir)
         self.mgmt(f".drop table ['{name}'] ifexists")
         self.mgmt(create_table_command(name))
-        self.mgmt(ingest_command(name, f"{container_dir.rstrip('/')}/{jsonl.name}"))
+        try:
+            # Preferred: the engine reads the file from the shared folder.
+            self.mgmt(ingest_command(name, f"{container_dir.rstrip('/')}/{jsonl.name}"))
+        except KustoError as file_error:
+            # Fallback: send the rows in the command itself.
+            try:
+                self.mgmt(ingest_inline_command(name, jsonl.read_text(encoding="utf-8")))
+            except KustoError as inline_error:
+                raise KustoError(f"file ingest failed:\n{file_error}\n\ninline ingest failed:\n{inline_error}") from inline_error
         return name
 
     def count(self, table: str, detection_query: str) -> int:
