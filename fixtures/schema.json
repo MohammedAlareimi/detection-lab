@@ -1,0 +1,101 @@
+{
+  "table": "LabWinEvent_CL",
+  "columns": [
+    {
+      "name": "TimeGenerated",
+      "type": "datetime"
+    },
+    {
+      "name": "OriginalTime",
+      "type": "datetime"
+    },
+    {
+      "name": "Computer",
+      "type": "string"
+    },
+    {
+      "name": "Channel",
+      "type": "string"
+    },
+    {
+      "name": "Provider",
+      "type": "string"
+    },
+    {
+      "name": "EventID",
+      "type": "int"
+    },
+    {
+      "name": "EventRecordID",
+      "type": "long"
+    },
+    {
+      "name": "Dataset",
+      "type": "string"
+    },
+    {
+      "name": "Image",
+      "type": "string"
+    },
+    {
+      "name": "CommandLine",
+      "type": "string"
+    },
+    {
+      "name": "ParentImage",
+      "type": "string"
+    },
+    {
+      "name": "ParentCommandLine",
+      "type": "string"
+    },
+    {
+      "name": "User",
+      "type": "string"
+    },
+    {
+      "name": "SourceImage",
+      "type": "string"
+    },
+    {
+      "name": "TargetImage",
+      "type": "string"
+    },
+    {
+      "name": "GrantedAccess",
+      "type": "string"
+    },
+    {
+      "name": "CallTrace",
+      "type": "string"
+    },
+    {
+      "name": "TargetObject",
+      "type": "string"
+    },
+    {
+      "name": "TargetFilename",
+      "type": "string"
+    },
+    {
+      "name": "SubjectUserName",
+      "type": "string"
+    },
+    {
+      "name": "TargetUserName",
+      "type": "string"
+    },
+    {
+      "name": "LogonType",
+      "type": "string"
+    },
+    {
+      "name": "IpAddress",
+      "type": "string"
+    },
+    {
+      "name": "EventData",
+      "type": "dynamic"
+    }
+  ]
+}

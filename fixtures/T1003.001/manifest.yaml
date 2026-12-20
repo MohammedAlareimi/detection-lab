@@ -1,0 +1,46 @@
+# How fixtures/T1003.001/*.json are built. Rebuild: python3 -m lab fixtures build T1003.001
+technique: T1003.001
+source: T1003.001/atomic_red_team/windows-sysmon.log   # under datasets/splunk-attack-data
+
+attack:
+  description: >
+    Sysmon Event ID 10 (process access) to lsass.exe from the Atomic Red Team
+    T1003.001 tests: ProcDump and renamed copies, Outflank Dumpert, rundll32 with
+    comsvcs.dll MiniDump, an unsigned tool run from a Temp folder, and PowerShell.
+  rules:
+    - {EventID: 10, TargetImage|endswith: '\lsass.exe', SourceImage|contains: '\AtomicRedTeam\'}
+    - {EventID: 10, TargetImage|endswith: '\lsass.exe', SourceImage|contains: '\AppData\Local\Temp\'}
+    - {EventID: 10, TargetImage|endswith: '\lsass.exe', SourceImage|endswith: ['\rundll32.exe', '\powershell.exe']}
+
+benign:
+  description: >
+    Normal Windows activity on the same two hosts during the same period.
+    Deliberately excludes anything the attack itself caused.
+  groups:
+    - name: >
+        Windows system processes that open lsass.exe during normal operation.
+        csrss.exe and wininit.exe ask for full access (0x1fffff), the same as the
+        attack tools, so a rule keyed only on access rights would fire on them.
+      rules:
+        - {EventID: 10, TargetImage|endswith: '\lsass.exe', SourceImage|endswith: ['\svchost.exe', '\wininit.exe', '\csrss.exe', '\services.exe']}
+    - name: >
+        Other process-access events between Windows system processes (not
+        touching lsass.exe), evenly sampled. Anything involving PowerShell,
+        rundll32, cmd or tools outside C:\Windows is left out, because during
+        the test window those were part of the attack.
+      rules:
+        - {EventID: 10, SourceImage|startswith: 'C:\Windows\'}
+      unless:
+        - {SourceImage|endswith: ['\powershell.exe', '\rundll32.exe', '\cmd.exe']}
+        - {TargetImage|endswith: ['\powershell.exe', '\rundll32.exe', '\cmd.exe']}
+        - {TargetImage|contains: ['\AtomicRedTeam\', '\AppData\Local\Temp\']}
+      limit: 120
+
+exclude:
+  description: >
+    Task Manager opening lsass.exe. Atomic Red Team includes "dump LSASS with Task
+    Manager", but administrators also use Task Manager normally, so these events
+    can't be labelled attack or benign from the data alone. Kept out of both
+    fixtures and discussed in the detection write-up.
+  rules:
+    - {EventID: 10, TargetImage|endswith: '\lsass.exe', SourceImage|endswith: '\taskmgr.exe'}

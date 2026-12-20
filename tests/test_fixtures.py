@@ -1,0 +1,38 @@
+"""Checks on the committed fixture files themselves.
+
+If someone hand-edits a fixture or the parser changes shape, these fail before
+any detection test runs on bad data.
+"""
+
+import json
+from pathlib import Path
+
+import pytest
+
+from lab import parse
+
+FIXTURES = Path(__file__).resolve().parent.parent / "fixtures"
+SCHEMA = json.loads((FIXTURES / "schema.json").read_text())
+FILES = sorted(FIXTURES.glob("*/*.json"))
+ATTACK_PATHS = ("\\atomicredteam\\", "\\appdata\\local\\temp\\")
+
+
+def test_schema_file_matches_parser():
+    assert [(c["name"], c["type"]) for c in SCHEMA["columns"]] == parse.COLUMNS
+
+
+@pytest.mark.parametrize("path", FILES, ids=lambda p: f"{p.parent.name}/{p.name}")
+def test_fixture_rows_match_schema(path):
+    rows = json.loads(path.read_text())
+    assert rows, "fixture is empty"
+    names = [c["name"] for c in SCHEMA["columns"]]
+    for row in rows:
+        assert list(row) == names
+        assert isinstance(row["EventID"], int) and isinstance(row["EventData"], dict)
+
+
+@pytest.mark.parametrize("path", [p for p in FILES if p.name == "benign.json"], ids=lambda p: p.parent.name)
+def test_benign_fixtures_contain_no_attack_tooling(path):
+    for row in json.loads(path.read_text()):
+        for field in ("Image", "SourceImage", "TargetImage", "CommandLine"):
+            assert not any(a in row[field].lower() for a in ATTACK_PATHS), row[field]
