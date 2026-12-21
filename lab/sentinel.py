@@ -121,7 +121,7 @@ def triage_from_detection(path: Path, doc: dict) -> dict:
     )
     message = (
         f"<p><b>{html.escape(doc['id'])} triage</b> (added automatically)</p>"
-        f"<p>ATT&amp;CK: {techniques}. Severity: {html.escape(doc['severity'])}.</p>"
+        f"<p>MITRE ATT&CK: {techniques}. Severity: {html.escape(doc['severity'])}.</p>"
         "<p>First steps:</p><ol>"
         + "".join(f"<li>{_inline(s)}</li>" for s in steps)
         + "</ol>"

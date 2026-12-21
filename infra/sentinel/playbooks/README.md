@@ -46,11 +46,17 @@ The Consumption plan bills per action run, and each subscription gets 4,000 buil
 
 ```
 az deployment group create -g <resource-group> -f infra/sentinel/main.bicep \
-  -p ingestionPrincipalId=<object id> deployRules=true deployPlaybook=true \
+  -p ingestionPrincipalId=<object id> deployRules=false deployPlaybook=true \
      sentinelPrincipalId=$(az ad sp show --id 98785600-1bb7-4fb9-b9fa-19afe2c8a360 --query id -o tsv)
 ```
 
 `98785600-1bb7-4fb9-b9fa-19afe2c8a360` is the application ID of Azure Security Insights, the same in every tenant. The command looks up its object ID in yours.
+
+Use `deployRules=false` here. Deployments are incremental, so the rules already in place stay as they are. Redeploying a scheduled rule makes Sentinel run it straight away, though, and that raises a fresh set of incidents for any events still inside the rule's look-back window. The first live run found this: two playbook deployments produced two duplicate batches of incidents.
+
+## Proof it works
+
+In the first live run (21 December 2026), Sentinel created eight incidents, one per detection. The playbook commented on and tagged all eight within about 15 seconds of creation, and moved the three High severity incidents to Active. See [`docs/evidence/`](../../../docs/evidence/README.md).
 
 ## Limits
 
