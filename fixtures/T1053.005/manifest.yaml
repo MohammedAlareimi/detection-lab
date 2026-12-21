@@ -1,0 +1,28 @@
+# How fixtures/T1053.005/*.json are built. Rebuild: python3 -m lab fixtures build T1053.005
+technique: T1053.005
+source:   # under datasets/splunk-attack-data
+  - T1053.005/atomic_red_team/4698_windows-security.log
+  - T1053.005/atomic_red_team/4698_shell_windows-security.log
+
+attack:
+  description: >
+    Windows Security Event ID 4698 (a scheduled task was created) for the tasks the
+    Atomic Red Team T1053.005 tests made: a task running an executable from
+    C:\Windows\Temp, a task launching calc.exe by bare name, and two tasks running
+    PowerShell (on a domain controller and a workstation).
+  rules:
+    - {EventID: 4698, TaskName: ['\atomic', '\test', '\NOTAPT']}
+
+benign:
+  description: >
+    Every other task created on the same hosts in the same weeks. These are real
+    software installs and Windows itself, which is exactly what a scheduled task rule
+    must stay quiet on.
+  groups:
+    - name: >
+        Tasks created by installed software and Windows: Microsoft Edge updater,
+        Firefox default browser agent, Visual Studio background download, the Npcap
+        watchdog (a .bat file, but in Program Files), a security agent's update tasks,
+        and Explorer's own unelevated-shell task.
+      rules:
+        - {EventID: 4698}

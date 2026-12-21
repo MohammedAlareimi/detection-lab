@@ -35,9 +35,11 @@ def datasets_dir() -> Path:
 def build(technique: str) -> dict[str, int]:
     folder = FIXTURES_DIR / technique
     manifest = yaml.safe_load((folder / "manifest.yaml").read_text(encoding="utf-8"))
-    source = datasets_dir() / manifest["source"]
-    dataset = f"splunk-attack-data/{manifest['source']}"
-    rows = list(parse.iter_events(source, dataset=dataset))
+    # `source` is one file or a list of files under the datasets folder.
+    sources = manifest["source"] if isinstance(manifest["source"], list) else [manifest["source"]]
+    rows = []
+    for source in sources:
+        rows.extend(parse.iter_events(datasets_dir() / source, dataset=f"splunk-attack-data/{source}"))
 
     excluded = select(rows, manifest.get("exclude", {}).get("rules", []))
     excluded_ids = {id(r) for r in excluded}
