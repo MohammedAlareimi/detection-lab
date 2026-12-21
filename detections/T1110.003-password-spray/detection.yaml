@@ -1,0 +1,100 @@
+id: DL-0005
+name: Password spray, many different accounts failing to log on to one machine within ten minutes
+status: experimental
+description: >
+  A password spray tries one or two common passwords against many accounts instead of
+  many passwords against one account, which stays under account lockout limits. On the
+  machine being sprayed it looks like a burst of failed logons for lots of different
+  usernames. This rule counts failed logons (Event ID 4625, and Kerberos pre-auth
+  failures, Event ID 4771, which is how a domain controller records a Kerberos spray) on
+  each machine in ten-minute windows, and raises an alert when ten or more different
+  accounts fail. It groups by the target machine, not by the source, because an
+  attacker can change the source workstation name on every attempt (the test data
+  includes one who did).
+author: Mohammed Alareimi
+created: 2026-12-21
+modified: 2026-12-21
+attack:
+  tactics: [CredentialAccess]
+  techniques: [T1110.003]
+severity: Medium
+data_sources:
+  - table: LabWinEvent_CL
+    events: Windows Security Event ID 4625 (logon failed) and 4771 (Kerberos pre-authentication failed)
+queries:
+  sentinel:
+    query: |
+      LabWinEvent_CL
+      | where EventID in (4625, 4771)
+      | extend TargetUser = tolower(tostring(EventData.TargetUserName)),
+          SourceIp = trim_start(@"::ffff:", tostring(EventData.IpAddress)),
+          SourceWorkstation = tostring(EventData.WorkstationName),
+          FailureCode = tolower(iff(isnotempty(tostring(EventData.SubStatus)), tostring(EventData.SubStatus), tostring(EventData.Status)))
+      // Count distinct accounts failing on each machine in ten-minute windows.
+      | summarize Failures = count(),
+          Accounts = dcount(TargetUser),
+          SampleAccounts = make_set(TargetUser, 10),
+          SourceIps = make_set(SourceIp, 10),
+          SourceWorkstations = make_set(SourceWorkstation, 10),
+          FailureCodes = make_set(FailureCode, 5),
+          FirstSeen = min(TimeGenerated), LastSeen = max(TimeGenerated)
+          by Computer, Window = bin(TimeGenerated, 10m)
+      | where Accounts >= 10
+      | extend TimeGenerated = LastSeen
+      | project TimeGenerated, Computer, Accounts, Failures, SampleAccounts, SourceIps, SourceWorkstations, FailureCodes, FirstSeen, LastSeen
+    frequency: 10m
+    period: 10m
+    trigger: {operator: gt, threshold: 0}
+    entities:
+      - {type: Host, column: Computer}
+  splunk: null
+  elastic: null
+tests:
+  - name: Raises one alert for each of the seven sprays in the test data
+    kind: attack
+    fixture: fixtures/T1110.003/attack.json
+    expect: {count: 7}
+  - name: Silent on successful logons, logoffs and other activity on the same hosts
+    kind: benign
+    fixture: fixtures/T1110.003/benign.json
+    expect: {count: 0}
+false_positives:
+  - >
+    A busy domain controller or a remote access gateway (VPN, RDS, Citrix) can see ten
+    different users mistype their passwords in ten minutes, for example on a Monday
+    morning or just after a password expiry policy kicks in. Raise the threshold for
+    those machines, or alert only when most failures share one source.
+  - >
+    A misconfigured service or a script with an old password, run as many accounts, can
+    look like a spray. The FailureCodes column helps: a spray against real accounts
+    shows 0xc000006a (bad password) for many different users.
+  - >
+    Vulnerability scanners and authorised penetration tests.
+blind_spots:
+  - >
+    A slow spray (a few accounts every ten minutes, spread over hours) never reaches ten
+    accounts in one window. Running a second copy of this query over 24 hours with a
+    higher threshold covers the slow case.
+  - >
+    A spray spread across many machines (a few accounts against each) stays under the
+    threshold on every one. Grouping by source IP across the whole estate is the
+    complement, when the source is visible.
+  - >
+    Sprays against cloud identity (Entra ID, Okta, Microsoft 365) never touch these
+    Windows logs. They need the same idea applied to the cloud sign-in logs.
+  - >
+    The ten-minute window is fixed (bin), so a spray that straddles two windows can be
+    split into two halves that each fall under ten. The test sprays were short enough
+    not to.
+  - >
+    No everyday failed logons exist in the public test data, so the threshold of ten is
+    taken from common practice, not tuned against real noise.
+references:
+  - https://attack.mitre.org/techniques/T1110/003/
+  - https://learn.microsoft.com/en-us/previous-versions/windows/it-pro/windows-10/security/threat-protection/auditing/event-4625
+  - https://learn.microsoft.com/en-us/previous-versions/windows/it-pro/windows-10/security/threat-protection/auditing/event-4771
+  - https://github.com/redcanaryco/atomic-red-team/blob/master/atomics/T1110.003/T1110.003.md
+  - https://github.com/mvelazc0/PurpleSharp
+changelog:
+  - date: 2026-12-21
+    change: Created. 7 of 7 sprays alerted (337 failed logons), 0 alerts on 228 benign events.

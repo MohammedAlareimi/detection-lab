@@ -1,0 +1,46 @@
+# How fixtures/T1110.003/*.json are built. Rebuild: python3 -m lab fixtures build T1110.003
+technique: T1110.003
+source:   # under datasets/splunk-attack-data
+  - T1110.003/purplesharp_valid_users_ntlm_xml/windows-security.log
+  - T1110.003/purplesharp_invalid_users_ntlm_xml/windows-security.log
+  - T1110.003/purplesharp_remote_spray_xml/windows-security.log
+  - T1110.003/purplesharp_valid_users_kerberos_xml/windows-security.log
+  - T1110.003/purplesharp_invalid_users_kerberos_xml/windows-security.log
+  - T1110.003/generic_password_spray/password_spray_attack.log
+
+attack:
+  description: >
+    Failed logons from six password spray runs: PurpleSharp spraying 50 valid and 50
+    invalid accounts locally over NTLM, spraying a domain controller over the network,
+    spraying over Kerberos (which the domain controller records as Event ID 4771, not
+    4625), and a separate spray where the attacker changed the workstation name on
+    each attempt so the failures don't share a source.
+  rules:
+    - {EventID: [4625, 4771]}
+
+benign:
+  description: >
+    Normal authentication on the same hosts during the same runs. Public attack data
+    contains no everyday failed logons (a user mistyping a password, an expired service
+    account), so this file proves the rule ignores successful logons and logoffs; it
+    cannot prove the threshold is right for a real estate. The write-up says so.
+  groups:
+    - name: Successful logons, logoffs and special-privilege logons.
+      rules:
+        - {EventID: [4624, 4634, 4672]}
+    - name: Process launches on the attacker's host that are not the spray tool.
+      rules:
+        - {EventID: 4688}
+      unless:
+        - {NewProcessName|contains: 'PurpleSharp'}
+        - {CommandLine|contains: 'PurpleSharp'}
+        - {NewProcessName|endswith: '\klist.exe'}   # ran during a Kerberos spray run, may belong to the test, so left out
+
+exclude:
+  description: >
+    Side effects of the sprays that are neither the failed logon itself nor normal
+    activity: NTLM credential validation (4776), Kerberos ticket requests that failed
+    for non-existent users (4768), explicit-credential logons by the spray tool (4648),
+    and the audit policy change PurpleSharp makes (4719).
+  rules:
+    - {EventID: [4776, 4768, 4769, 4648, 4719]}

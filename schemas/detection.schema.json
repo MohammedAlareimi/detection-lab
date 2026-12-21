@@ -100,7 +100,7 @@
           "items": {
             "type": "object", "additionalProperties": false, "required": ["type", "column"],
             "properties": {
-              "type": {"enum": ["Account", "Host", "Process", "IP", "File"]},
+              "type": {"enum": ["Account", "Host", "Process", "IP", "File", "URL", "DNS", "RegistryKey", "RegistryValue"]},
               "column": {"type": "string"}
             }
           }

@@ -1,0 +1,98 @@
+id: DL-0004
+name: Autostart registry value set by a script host, pointing at a script host or writable folder, or at a boot-critical key
+status: experimental
+description: >
+  Windows runs whatever is listed under the Run and RunOnce registry keys every time a
+  user logs on, and whatever is listed under Session Manager BootExecute every time the
+  machine boots. Attackers add their program there to survive a reboot. Installers add
+  their updaters there too, so a write alone is not enough. This rule watches Sysmon
+  Event ID 13 (registry value set) on these autostart locations and raises an alert
+  when the value was written by a script host or reg.exe, when the value itself points
+  at a script host, a URL or a user-writable folder, or when the key is one that normal
+  software almost never touches (Winlogon Shell and Userinit, and BootExecute).
+author: Mohammed Alareimi
+created: 2026-12-21
+modified: 2026-12-21
+attack:
+  tactics: [Persistence, PrivilegeEscalation]
+  techniques: [T1547.001]
+severity: Medium
+data_sources:
+  - table: LabWinEvent_CL
+    events: Sysmon Event ID 13 (RegistryEvent, value set) for the autostart keys
+queries:
+  sentinel:
+    query: |
+      LabWinEvent_CL
+      | where EventID == 13
+      | extend Details = tostring(EventData.Details)
+      // Where Windows looks for programs to start at logon (Run family) or boot (BootExecute, Winlogon).
+      | extend RunKey = TargetObject matches regex @"(?i)\\CurrentVersion\\(Run|RunOnce|RunOnceEx|RunServices|RunServicesOnce|Policies\\Explorer\\Run)\\"
+      | extend CriticalKey = TargetObject matches regex @"(?i)(\\Winlogon\\(Shell|Userinit)|\\Session Manager\\BootExecute)$"
+      | where RunKey or CriticalKey
+      // Three reasons to alert.
+      | extend ScriptWriter = Image matches regex @"(?i)\\(reg|powershell|pwsh|cmd|wscript|cscript|mshta|rundll32|regsvr32)\.exe$"
+      | extend SuspiciousValue = Details matches regex @"(?i)(powershell|pwsh|cmd\.exe|wscript|cscript|mshta|rundll32|regsvr32|https?://|\\(temp|tmp|appdata|downloads)\\|\\users\\public\\|\\programdata\\)"
+      | where CriticalKey or ScriptWriter or SuspiciousValue
+      | extend Reason = strcat(
+          iff(CriticalKey, "boot or Winlogon autostart changed; ", ""),
+          iff(ScriptWriter, "written by a script host or reg.exe; ", ""),
+          iff(SuspiciousValue, "value runs a script host, a URL or a writable-folder program; ", ""))
+      | project TimeGenerated, Computer, User, Image, TargetObject, Details, Reason
+    frequency: 1h
+    period: 1h
+    trigger: {operator: gt, threshold: 0}
+    entities:
+      - {type: Host, column: Computer}
+      - {type: Account, column: User}
+      - {type: RegistryKey, column: TargetObject}
+  splunk: null
+  elastic: null
+tests:
+  - name: Catches the Run, RunOnce, RunOnceEx and BootExecute writes from Atomic Red Team T1547.001
+    kind: attack
+    fixture: fixtures/T1547.001/attack.json
+    expect: {count: 23}
+  - name: Silent on other registry activity, including a Group Policy write under Winlogon
+    kind: benign
+    fixture: fixtures/T1547.001/benign.json
+    expect: {count: 0}
+false_positives:
+  - >
+    Administrators or deployment scripts using reg.exe or PowerShell to add a startup
+    entry. Worth knowing; allow by the value name and the deploying account once checked.
+  - >
+    Per-user applications that install into AppData (Teams, Zoom, Slack, OneDrive have
+    all done this) and add a Run value pointing there. Allow the specific value name and
+    path, never AppData as a whole.
+  - >
+    Disk check tools and some backup or encryption products legitimately change
+    BootExecute. These are rare and should be confirmed every time.
+blind_spots:
+  - >
+    A legitimate-looking program (signed, in Program Files) added to Run by an installer
+    process is not flagged, even if the program is a remote access tool the attacker
+    installed. Watching for new software installs is a separate detection.
+  - >
+    There are many other autostart locations (Startup folder, services, scheduled tasks,
+    WMI subscriptions, AppInit_DLLs, Image File Execution Options). This rule covers the
+    Run family, Winlogon Shell and Userinit, and BootExecute only. Scheduled tasks are
+    DL-0003.
+  - >
+    BootExecute is a multi-string value, which Sysmon records as "Binary Data", so the
+    rule cannot read what was added and alerts on any change.
+  - >
+    Needs a Sysmon configuration that logs Event ID 13 for these keys. Most public
+    configurations do.
+  - >
+    The test data has no legitimate software adding a Run value, so the quiet-on-installers
+    behaviour is reasoned rather than proven here.
+references:
+  - https://attack.mitre.org/techniques/T1547/001/
+  - https://learn.microsoft.com/en-us/sysinternals/downloads/sysmon
+  - https://github.com/redcanaryco/atomic-red-team/blob/master/atomics/T1547.001/T1547.001.md
+  - https://github.com/SigmaHQ/sigma/blob/master/rules/windows/registry/registry_set/registry_set_asep_reg_keys_modification_currentversion.yml
+  - https://github.com/SigmaHQ/sigma/blob/master/rules/windows/registry/registry_set/registry_set_susp_run_key_img_folder.yml
+changelog:
+  - date: 2026-12-21
+    change: Created. 23 of 23 attack writes, 0 of 100 benign registry events.
