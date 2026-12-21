@@ -1,12 +1,16 @@
-# Techniques in scope (first 8)
+# Coverage
 
-| ATT&CK | What it is |
-|---|---|
-| T1003.001 | LSASS credential dumping |
-| T1059.001 | Encoded or suspicious PowerShell |
-| T1053.005 | Scheduled task persistence |
-| T1547.001 | Run key persistence |
-| T1110 | Brute force or password spray |
-| T1136 | New local or domain account |
-| T1021.002 | Lateral movement over SMB (PsExec-style) |
-| T1098 | Account manipulation in Entra ID / Azure |
+Eight detections, one per technique, each tested against public attack data and normal activity on every pull request.
+
+| ID | ATT&CK | Tactic | Detection | Data | Attack caught | Normal flagged |
+|---|---|---|---|---|---|---|
+| [DL-0001](../detections/T1003.001-lsass-access/) | T1003.001 LSASS Memory | Credential Access | Process opening LSASS from an odd location, or with dump DLLs or unbacked code in the call stack | Sysmon 10 | 52 / 52 | 0 / 225 |
+| [DL-0002](../detections/T1059.001-suspicious-powershell/) | T1059.001 PowerShell | Execution | PowerShell command line that downloads, hides code, downgrades or names an attack tool | Sysmon 1 | 97 / 97 | 0 / 166 |
+| [DL-0003](../detections/T1053.005-suspicious-scheduled-task/) | T1053.005 Scheduled Task | Persistence, Privilege Escalation, Execution | New task running a script host, a writable-folder program, or a program with no path | Security 4698 | 4 / 4 | 0 / 13 |
+| [DL-0004](../detections/T1547.001-autostart-registry/) | T1547.001 Registry Run Keys | Persistence, Privilege Escalation | Run, RunOnce, Winlogon or BootExecute value set by a script host or pointing at one | Sysmon 13 | 23 / 23 | 0 / 100 |
+| [DL-0005](../detections/T1110.003-password-spray/) | T1110.003 Password Spraying | Credential Access | Ten or more accounts failing on one machine in ten minutes | Security 4625, 4771 | 7 / 7 sprays | 0 alerts / 228 |
+| [DL-0006](../detections/T1136.001-account-created/) | T1136.001, T1136.002 Create Account | Persistence | Local account created, or new account made privileged within an hour | Security 4720, 4728, 4732, 4756 | 3 / 3 | 0 / 3 |
+| [DL-0007](../detections/T1021.002-admin-share-remote-exec/) | T1021.002 SMB/Windows Admin Shares | Lateral Movement | Writes to ADMIN$ or C$, PsExec pipes, Impacket output and service patterns | Security 5145, Sysmon 1, 13 | 20 / 20 | 0 / 37 |
+| [DL-0008](../detections/T1098-account-manipulation/) | T1098 Account Manipulation | Persistence, Privilege Escalation | Privileged group addition, DSRM backdoor, SPN added to a user | Security 4728, 4732, 4756, 4657, 4794, 5136 | 7 / 7 | 0 / 43 |
+
+Every detection's README explains the logic in plain English, what it misses, and where the honest limits of its test data are.
