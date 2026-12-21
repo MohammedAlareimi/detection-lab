@@ -48,7 +48,7 @@ def cmd_fixtures(args: argparse.Namespace) -> int:
 def cmd_rules(args: argparse.Namespace) -> int:
     if args.action == "check":
         ok = sentinel.is_up_to_date()
-        print("rules.generated.json is up to date" if ok else "rules.generated.json is out of date: run python -m lab rules build")
+        print("rules and triage notes are up to date" if ok else "rules or triage notes are out of date: run python -m lab rules build")
         return 0 if ok else 1
     n = sentinel.write()
     print(f"wrote {n} rule(s) to {sentinel.OUTPUT.relative_to(validate.REPO_ROOT)}")
@@ -83,7 +83,7 @@ def main(argv: list[str] | None = None) -> int:
     p_fix.add_argument("techniques", nargs="*", help="e.g. T1003.001 (default: all)")
     p_fix.set_defaults(func=cmd_fixtures)
 
-    p_rules = sub.add_parser("rules", help="build or check infra/sentinel/rules.generated.json from the detections")
+    p_rules = sub.add_parser("rules", help="build or check the generated Sentinel rules and playbook triage notes")
     p_rules.add_argument("action", choices=["build", "check"])
     p_rules.set_defaults(func=cmd_rules)
 

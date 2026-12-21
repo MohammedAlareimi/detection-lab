@@ -11,6 +11,7 @@ Everything the detections need in Microsoft Sentinel, as code. Tenant and subscr
 | Data collection rule | `dcr-labwinevent` | Declares the incoming stream (`Custom-LabWinEvent`) and routes it into the table. |
 | Role assignment | Monitoring Metrics Publisher on the collection rule | Lets one named identity send data, and nothing else. |
 | Analytics rules | one per detection | Scheduled rules generated from `detections/*/detection.yaml` (see below). |
+| SOAR playbook | `pb-dl-triage` (optional, `deployPlaybook=true`) | Logic App that comments on, tags and prioritises every new lab incident. See [`playbooks/`](playbooks/README.md). |
 | Workspace and Sentinel | optional (`createWorkspace=true`) | For a fresh environment. By default the existing workspace is used. |
 
 ## Rules are generated, not hand-written
@@ -35,4 +36,4 @@ az deployment group create  -g <resource-group> -f infra/sentinel/main.bicep -p 
 ```
 
 ## Cost
-The endpoint, collection rule, table definition and analytics rules cost nothing on their own. Ingestion is billed per GB; all eight attack samples together come to about 0.9 MB. The workspace has a 0.1 GB daily cap.
+The endpoint, collection rule, table definition and analytics rules cost nothing on their own. Ingestion is billed per GB; all eight attack samples together come to about 0.9 MB. The workspace has a 0.1 GB daily cap. The playbook runs on the Logic Apps Consumption plan, whose monthly free allowance covers the lab's use.
