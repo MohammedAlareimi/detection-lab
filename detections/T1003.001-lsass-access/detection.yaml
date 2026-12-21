@@ -1,0 +1,95 @@
+id: DL-0001
+name: LSASS opened from an unusual location or by a memory dumping call stack
+status: experimental
+description: >
+  Credential theft tools read the memory of lsass.exe, the Windows process that holds
+  logon secrets. Normal Windows components open LSASS all the time, and they ask for the
+  same access rights as attack tools, so the access mask alone cannot separate the two.
+  This rule looks at two things that can. First, where the opening process runs from:
+  built-in components live in System32, SysWOW64 or Program Files, while dropped tools
+  usually run from user folders, Temp or a tools directory. Second, how LSASS is being
+  read: a call stack that passes through dbghelp.dll, dbgcore.dll or comsvcs.dll means
+  memory is being written out to a dump file, and an UNKNOWN frame means the code doing
+  it is running from memory that is not backed by a file on disk. The second check
+  catches attackers who use a signed Windows binary such as rundll32.exe, which the first
+  check would trust.
+author: Mohammed Alareimi
+created: 2026-12-21
+modified: 2026-12-21
+attack:
+  tactics: [CredentialAccess]
+  techniques: [T1003.001]
+severity: High
+data_sources:
+  - table: LabWinEvent_CL
+    events: Sysmon Event ID 10 (ProcessAccess) with CallTrace
+queries:
+  sentinel:
+    query: |
+      // Layer 1: LSASS opened by a process running outside the Windows system folders and Program Files.
+      // Layer 2: LSASS read through a dump DLL, or from code with no file on disk behind it.
+      LabWinEvent_CL
+      | where EventID == 10
+      | where TargetImage endswith @"\lsass.exe"
+      | extend OddLocation = not(SourceImage startswith @"C:\Windows\System32\"
+          or SourceImage startswith @"C:\Windows\SysWOW64\"
+          or SourceImage startswith @"C:\Program Files")
+      | extend DumpCallTrace = CallTrace has_any ("dbghelp.dll", "dbgcore.dll", "comsvcs.dll")
+          or CallTrace contains "UNKNOWN"
+      | where OddLocation or DumpCallTrace
+      | extend Reason = case(OddLocation and DumpCallTrace, "Unusual location and dump call stack",
+          OddLocation, "Unusual location",
+          "Dump call stack")
+      | project TimeGenerated, Computer, SourceImage, TargetImage, GrantedAccess, CallTrace, Reason
+    frequency: 1h
+    period: 1h
+    trigger: {operator: gt, threshold: 0}
+    entities:
+      - {type: Host, column: Computer}
+      - {type: Process, column: SourceImage}
+  splunk: null
+  elastic: null
+tests:
+  - name: Catches every LSASS access in the Atomic Red Team T1003.001 run
+    kind: attack
+    fixture: fixtures/T1003.001/attack.json
+    expect: {count: 52}
+  - name: Silent on normal Windows processes opening LSASS
+    kind: benign
+    fixture: fixtures/T1003.001/benign.json
+    expect: {count: 0}
+false_positives:
+  - >
+    Security and backup agents (EDR, antivirus, backup software) open LSASS. Most are
+    installed under Program Files, so layer 1 ignores them. An agent installed somewhere
+    else, or one that takes LSASS dumps on purpose, will fire and should be excluded by
+    its full path and signer, never by file name alone.
+  - >
+    Windows Error Reporting and administrators debugging a crash can create LSASS dumps
+    with dbghelp. Rare on servers, and worth investigating when it happens.
+blind_spots:
+  - >
+    A tool placed in Program Files or System32 that reads LSASS without the dump DLLs
+    (for example with direct system calls) passes both layers. Closing this needs an
+    allowlist of the processes that normally open LSASS in the environment, alerting on
+    anything else that asks for read access. That list is environment specific, so it is
+    left as the next step rather than guessed here.
+  - >
+    Needs Sysmon Event ID 10 configured to log access to lsass.exe with CallTrace. Without
+    that event the rule sees nothing.
+  - >
+    Attacks that never open LSASS (offline copies of a dump, SAM or NTDS.dit theft, or
+    reading credentials from another process) are other techniques and need other rules.
+  - >
+    LSASS running as a protected process (RunAsPPL) or Credential Guard blocks many of
+    these tools; this rule still logs the attempt, but it is not a substitute for those
+    controls.
+references:
+  - https://attack.mitre.org/techniques/T1003/001/
+  - https://github.com/redcanaryco/atomic-red-team/blob/master/atomics/T1003.001/T1003.001.md
+  - https://www.microsoft.com/en-us/security/blog/2022/10/05/detecting-and-preventing-lsass-credential-dumping-attacks/
+  - https://redcanary.com/threat-detection-report/techniques/lsass-memory/
+  - https://github.com/SigmaHQ/sigma/blob/master/rules/windows/process_access/proc_access_win_lsass_dump_comsvcs_dll.yml
+changelog:
+  - date: 2026-12-21
+    change: Created with two layers (unusual location, dump call stack). 52 of 52 attack events, 0 of 225 benign.

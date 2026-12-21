@@ -1,0 +1,35 @@
+title: LSASS Opened From Unusual Location or With a Dump Call Stack
+id: 3c137f67-be68-43c3-838a-e19af193ca5a
+status: experimental
+description: >
+  Detects a process opening lsass.exe either from outside the Windows system folders and
+  Program Files, or with dbghelp, dbgcore or comsvcs (or unbacked memory) in the call stack.
+references:
+  - https://attack.mitre.org/techniques/T1003/001/
+author: Mohammed Alareimi
+date: 2026-12-21
+tags:
+  - attack.credential-access
+  - attack.t1003.001
+logsource:
+  category: process_access
+  product: windows
+detection:
+  selection_target:
+    TargetImage|endswith: '\lsass.exe'
+  filter_trusted_location:
+    SourceImage|startswith:
+      - 'C:\Windows\System32\'
+      - 'C:\Windows\SysWOW64\'
+      - 'C:\Program Files'
+  selection_dump_stack:
+    CallTrace|contains:
+      - 'dbghelp.dll'
+      - 'dbgcore.dll'
+      - 'comsvcs.dll'
+      - 'UNKNOWN'
+  condition: selection_target and (not filter_trusted_location or selection_dump_stack)
+falsepositives:
+  - Security and backup agents installed outside Program Files
+  - Crash dumps taken by administrators or Windows Error Reporting
+level: high
