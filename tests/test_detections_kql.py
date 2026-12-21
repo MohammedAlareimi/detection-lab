@@ -14,5 +14,9 @@ CASES = collect()
 @pytest.mark.parametrize("case", CASES, ids=[c.id for c in CASES])
 def test_detection(engine, load, case):
     table = load(case.fixture)
-    ok, message = case.check(engine.count(table, case.query))
+    if case.scheduled:
+        count = sum(engine.count(table, case.query, run, case.period) for run in case.run_times())
+    else:
+        count = engine.count(table, case.query)
+    ok, message = case.check(count)
     assert ok, f"{case.detection} / {case.name}: {message}"

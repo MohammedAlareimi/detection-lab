@@ -15,6 +15,8 @@ The [Kusto emulator](https://learn.microsoft.com/azure/data-explorer/kusto-emula
    - An `attack` test must return the expected number of results: an exact count where the fixture is fully understood (all eight detections use one), or a minimum.
    - A `benign` test must return exactly zero.
 
+   Queries that use `now()` depend on when Sentinel runs them. For those, the harness replays the rule's schedule: it runs the query once for every scheduled run whose look-back window contains a fixture event, with the table cut to that window and `now()` set to the run's start time, then adds up the results. An exact count across all runs proves each alert is raised once rather than once per overlapping run.
+
 No Azure account, credentials or secrets are involved, so these tests keep working whether or not a Sentinel workspace exists.
 
 ## What this does not prove

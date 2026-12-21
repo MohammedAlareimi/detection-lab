@@ -16,6 +16,7 @@ import re
 import time
 import urllib.error
 import urllib.request
+from datetime import datetime, timedelta
 from pathlib import Path
 
 from lab.parse import COLUMNS
@@ -64,9 +65,25 @@ def write_json_lines(fixture: Path, out_dir: Path) -> Path:
     return out
 
 
-def wrap_query(table: str, detection_query: str) -> str:
-    """Point the detection at a fixture table instead of LabWinEvent_CL, and count results."""
-    return f"let LabWinEvent_CL = ['{table}'];\n{detection_query.rstrip().rstrip(';')}\n| count"
+def _kql_datetime(value: datetime) -> str:
+    return "datetime(" + value.strftime("%Y-%m-%dT%H:%M:%S.%fZ") + ")"
+
+
+def wrap_query(table: str, detection_query: str, run_time: datetime | None = None,
+               period: timedelta | None = None) -> str:
+    """Point the detection at a fixture table instead of LabWinEvent_CL, and count results.
+
+    With `run_time` and `period`, behave like one scheduled run in Sentinel: the table only
+    holds events from the rule's look-back window, and now() is that run's start time.
+    """
+    query = detection_query.rstrip().rstrip(";")
+    source = f"['{table}']"
+    if run_time is not None:
+        start = run_time - period
+        source += (f" | where TimeGenerated > {_kql_datetime(start)}"
+                   f" and TimeGenerated <= {_kql_datetime(run_time)}")
+        query = query.replace("now()", _kql_datetime(run_time))
+    return f"let LabWinEvent_CL = {source};\n{query}\n| count"
 
 
 class Emulator:
@@ -121,6 +138,7 @@ class Emulator:
                 raise KustoError(f"file ingest failed:\n{file_error}\n\ninline ingest failed:\n{inline_error}") from inline_error
         return name
 
-    def count(self, table: str, detection_query: str) -> int:
-        rows = self.query(wrap_query(table, detection_query))
+    def count(self, table: str, detection_query: str, run_time: datetime | None = None,
+              period: timedelta | None = None) -> int:
+        rows = self.query(wrap_query(table, detection_query, run_time, period))
         return int(rows[0][0])

@@ -31,7 +31,8 @@ Windows writes Security Event ID 4720 when a user account is created, and 4728, 
 - `let` defines two intermediate tables: `Created` (the 4720 events) and `AddedToPrivilegedGroup` (group additions to the watched groups).
 - `join kind=leftouter ... on $left.NewAccountSid == $right.MemberSid` links each new account to any group additions for the same account. `leftouter` keeps accounts with no group change at all (needed for the local-account case).
 - `make_set_if(Group, AddedTime between (CreatedTime .. (CreatedTime + 1h)))` keeps only the groups added within the hour.
-- The rule runs every hour over the last two hours, so an account created near the end of one run still has its full hour checked in the next.
+- **Each account is reported once.** The rule runs every hour over the last three hours, but each run only reports accounts whose outcome was decided in the hour ending ten minutes before it started: a local account when it is created, a domain account when it is first added to a privileged group. Those hours tile the timeline, so every account falls into exactly one run. The ten-minute offset leaves time for late events (about seven minutes in the live run), and the three-hour look-back means the full hour after a creation is always visible.
+- An earlier version looked back two hours while running every hour, so each account was checked by two runs and could raise two incidents. CI now replays Sentinel's hourly schedule over the fixtures and checks the total: three alerts for three accounts, not six.
 
 ## Blind spots and assumptions
 - **Patient attackers.** A domain account added to a group after more than an hour, or to a group not on the list, passes the second check. Group changes on their own are covered by DL-0008.
