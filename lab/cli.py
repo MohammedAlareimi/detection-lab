@@ -5,7 +5,7 @@ from __future__ import annotations
 import argparse
 from pathlib import Path
 
-from lab import fixtures, parse, validate
+from lab import fixtures, ingest, parse, sentinel, validate
 
 
 def cmd_validate(args: argparse.Namespace) -> int:
@@ -45,6 +45,26 @@ def cmd_fixtures(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_rules(args: argparse.Namespace) -> int:
+    if args.action == "check":
+        ok = sentinel.is_up_to_date()
+        print("rules.generated.json is up to date" if ok else "rules.generated.json is out of date: run python -m lab rules build")
+        return 0 if ok else 1
+    n = sentinel.write()
+    print(f"wrote {n} rule(s) to {sentinel.OUTPUT.relative_to(validate.REPO_ROOT)}")
+    return 0
+
+
+def cmd_ingest(args: argparse.Namespace) -> int:
+    techniques = args.techniques or sorted(p.parent.name for p in fixtures.FIXTURES_DIR.glob("*/manifest.yaml"))
+    if not args.dry_run and not (args.endpoint and args.rule):
+        print("--endpoint and --rule are required unless --dry-run")
+        return 2
+    for technique in techniques:
+        ingest.run(technique, args.endpoint or "", args.rule or "", args.stream, args.benign, args.dry_run)
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="lab", description="detection-lab tooling")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -62,6 +82,19 @@ def main(argv: list[str] | None = None) -> int:
     p_fix.add_argument("action", choices=["build"])
     p_fix.add_argument("techniques", nargs="*", help="e.g. T1003.001 (default: all)")
     p_fix.set_defaults(func=cmd_fixtures)
+
+    p_rules = sub.add_parser("rules", help="build or check infra/sentinel/rules.generated.json from the detections")
+    p_rules.add_argument("action", choices=["build", "check"])
+    p_rules.set_defaults(func=cmd_rules)
+
+    p_ing = sub.add_parser("ingest", help="replay fixtures into Sentinel through the Logs Ingestion API")
+    p_ing.add_argument("techniques", nargs="*", help="e.g. T1003.001 (default: all)")
+    p_ing.add_argument("--endpoint", help="data collection endpoint logs ingestion URL (Bicep output ingestionEndpoint)")
+    p_ing.add_argument("--rule", help="data collection rule immutable ID (Bicep output collectionRuleImmutableId)")
+    p_ing.add_argument("--stream", default="Custom-LabWinEvent")
+    p_ing.add_argument("--benign", action="store_true", help="also send the normal-activity fixture")
+    p_ing.add_argument("--dry-run", action="store_true", help="show what would be sent, send nothing")
+    p_ing.set_defaults(func=cmd_ingest)
 
     args = parser.parse_args(argv)
     return args.func(args)
