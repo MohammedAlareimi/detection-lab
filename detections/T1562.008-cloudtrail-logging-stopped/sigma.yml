@@ -1,0 +1,27 @@
+title: AWS CloudTrail Logging Stopped or Trail Deleted
+id: fe30bb3c-9f94-416e-8a76-65b488bae7bd
+status: experimental
+description: >
+  Detects StopLogging and DeleteTrail calls against CloudTrail, successful or refused,
+  which switch off the AWS account's audit record.
+references:
+  - https://attack.mitre.org/techniques/T1562/008/
+author: Mohammed Alareimi
+date: 2026-12-21
+tags:
+  - attack.defense-evasion
+  - attack.t1562.008
+logsource:
+  product: aws
+  service: cloudtrail
+detection:
+  selection:
+    eventSource: cloudtrail.amazonaws.com
+    eventName:
+      - StopLogging
+      - DeleteTrail
+  condition: selection
+falsepositives:
+  - Infrastructure as code tearing down a trail it manages
+  - Account trails removed when an organisation trail replaces them
+level: high
