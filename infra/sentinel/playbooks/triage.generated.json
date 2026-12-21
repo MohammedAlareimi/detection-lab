@@ -106,5 +106,31 @@
         "labelType": "User"
       }
     ]
+  },
+  "DL-0009": {
+    "message": "<p><b>DL-0009 triage</b> (added automatically)</p><p>MITRE ATT&CK: <a href=\"https://attack.mitre.org/techniques/T1562/008/\">T1562.008</a>. Severity: High.</p><p>First steps:</p><ol><li>Read <code>UserIdentityArn</code>, <code>SourceIpAddress</code> and <code>UserAgent</code>. Is this a known deployment role running from your pipeline, with a change record?</li><li>If not, turn the trail back on (<code>StartLogging</code>) or recreate it straight away, and check for an organisation trail that may still be recording.</li><li>Treat the credentials as compromised: disable the access key or session, and look at everything that identity did in the hour before the call, while it was still being recorded.</li><li>Check for the other ways to hide: S3 bucket deletion or policy changes on the log bucket, GuardDuty or Config being disabled, new IAM users or access keys.</li></ol><p>Full write-up: <a href=\"https://github.com/MohammedAlareimi/detection-lab/blob/main/detections/T1562.008-cloudtrail-logging-stopped/README.md\">detections/T1562.008-cloudtrail-logging-stopped</a></p>",
+    "labels": [
+      {
+        "labelName": "T1562.008",
+        "labelType": "User"
+      },
+      {
+        "labelName": "auto-triaged",
+        "labelType": "User"
+      }
+    ]
+  },
+  "DL-0010": {
+    "message": "<p><b>DL-0010 triage</b> (added automatically)</p><p>MITRE ATT&CK: <a href=\"https://attack.mitre.org/techniques/T1110/003/\">T1110.003</a>. Severity: Medium.</p><p>First steps:</p><ol><li>Read <code>Shape</code>, <code>SampleAddresses</code> and <code>Apps</code>. Known scanner, proxy, or partner?</li><li>Search <code>SigninLogs</code> for successful sign-ins (<code>ResultType == \"0\"</code>) by any sprayed account after <code>FirstSeen</code>, from the same addresses or user agent. Those accounts come first.</li><li>For any account that signed in: revoke its sessions, reset the password, check MFA methods and app consents added since, and review mailbox rules.</li><li>Block the addresses with a Conditional Access named location if they are not needed, and confirm legacy authentication is blocked tenant-wide.</li></ol><p>Full write-up: <a href=\"https://github.com/MohammedAlareimi/detection-lab/blob/main/detections/T1110.003-entra-password-spray/README.md\">detections/T1110.003-entra-password-spray</a></p>",
+    "labels": [
+      {
+        "labelName": "T1110.003",
+        "labelType": "User"
+      },
+      {
+        "labelName": "auto-triaged",
+        "labelType": "User"
+      }
+    ]
   }
 }

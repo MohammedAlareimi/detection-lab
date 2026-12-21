@@ -1,0 +1,60 @@
+title: Entra ID Failed Sign-in With a Bad Password
+id: 78b443b6-9856-4d02-b688-5c74a367b65a
+status: experimental
+description: >
+  Base rule for the two password spray correlations below: an Entra ID sign-in that
+  failed with a bad password, a locked account or an expired password.
+references:
+  - https://attack.mitre.org/techniques/T1110/003/
+author: Mohammed Alareimi
+date: 2026-12-21
+tags:
+  - attack.credential-access
+  - attack.t1110.003
+logsource:
+  product: azure
+  service: signinlogs
+detection:
+  selection:
+    ResultType:
+      - 50126
+      - 50053
+      - 50055
+  condition: selection
+falsepositives:
+  - Users mistyping their password
+level: low
+---
+title: Entra ID Password Spray From One Address
+id: 1f4435cc-4125-4d6b-a7cc-83e39c962fda
+status: experimental
+correlation:
+  type: value_count
+  rules:
+    - 78b443b6-9856-4d02-b688-5c74a367b65a
+  group-by:
+    - IPAddress
+  timespan: 1h
+  condition:
+    gte: 10
+    field: UserPrincipalName
+level: medium
+---
+title: Entra ID Password Spray From One Client Across Many Addresses
+id: 73182c09-20a6-4339-a35a-7cf2e5a96f9a
+status: experimental
+description: >
+  Sigma cannot also require five or more distinct addresses in the same correlation,
+  so this version is broader than the KQL rule; see the write-up.
+correlation:
+  type: value_count
+  rules:
+    - 78b443b6-9856-4d02-b688-5c74a367b65a
+  group-by:
+    - AppDisplayName
+    - UserAgent
+  timespan: 1h
+  condition:
+    gte: 10
+    field: UserPrincipalName
+level: medium
