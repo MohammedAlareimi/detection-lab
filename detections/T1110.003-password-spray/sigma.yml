@@ -1,0 +1,41 @@
+title: Password Spray, Many Accounts Failing to Log On to One Machine
+id: 35c7eb59-f24f-4074-910d-454fc8e52dc8
+status: experimental
+description: >
+  Detects ten or more different accounts failing to log on (4625) or failing Kerberos
+  pre-authentication (4771) on the same machine within ten minutes. Uses the Sigma
+  correlation format, because a single event cannot show a spray.
+references:
+  - https://attack.mitre.org/techniques/T1110/003/
+author: Mohammed Alareimi
+date: 2026-12-21
+tags:
+  - attack.credential-access
+  - attack.t1110.003
+logsource:
+  product: windows
+  service: security
+detection:
+  failed_logon:
+    EventID:
+      - 4625
+      - 4771
+  condition: failed_logon
+falsepositives:
+  - Busy domain controllers and remote access gateways during password expiry
+  - Services running with an out-of-date password
+level: medium
+---
+title: Password Spray Correlation
+status: experimental
+correlation:
+  type: value_count
+  rules:
+    - 35c7eb59-f24f-4074-910d-454fc8e52dc8
+  group-by:
+    - Computer
+  timespan: 10m
+  condition:
+    gte: 10
+    field: TargetUserName
+level: medium
