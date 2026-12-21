@@ -1,0 +1,30 @@
+# How fixtures/T1136.001/*.json are built. Rebuild: python3 -m lab fixtures build T1136.001
+technique: T1136.001
+source:   # under datasets/splunk-attack-data
+  - T1136.001/atomic_red_team/4720.log
+  - T1136.001/atomic_red_team/xml-windows-security.log
+  - T1136.001/atomic_red_team/windows-xml.log
+
+attack:
+  description: >
+    Three account creations from attack simulations, with the group changes that
+    followed: a local account called "admin" created on an Exchange server by the
+    machine itself (the pattern seen after Exchange server exploits), a local account
+    created on a workstation and added to its Administrators group, and a domain
+    account created on a domain controller and added to the domain's Administrators.
+  rules:
+    - {EventID: 4720, TargetUserName: ['admin', 'new_user_test', 'test']}
+    - {EventID: 4732, MemberSid|endswith: ['\new_user_test', '\test']}
+
+benign:
+  description: >
+    Building the test domain itself: the domain controller creating krbtgt (the
+    Kerberos service account every domain has) when the domain was set up, and Domain
+    Admins being added to the local Administrators group on the domain controller and
+    on a workstation as it joined the domain. Both are account and group changes that
+    an account-creation rule must not fire on.
+  groups:
+    - name: Domain set-up and domain join.
+      rules:
+        - {EventID: 4720, TargetUserName: 'krbtgt'}
+        - {EventID: 4732, MemberSid|endswith: '\Domain Admins'}

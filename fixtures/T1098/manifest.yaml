@@ -1,0 +1,55 @@
+# How fixtures/T1098/*.json are built. Rebuild: python3 -m lab fixtures build T1098
+technique: T1098
+source:   # under datasets/splunk-attack-data
+  - T1098/account_manipulation/xml-windows-security.log
+  - T1098/dsrm_account/windows-security-xml.log
+  - T1098/service_principal_name_added/windows-security.log
+  - T1136.001/atomic_red_team/windows-xml.log
+
+attack:
+  description: >
+    Changes that give an account power or a hidden way back in: three accounts added to
+    Domain Admins (one of them, unpriv2, adding itself), a new account added to a domain
+    controller's Administrators group, the Directory Services Restore Mode (DSRM)
+    administrator being allowed to log on over the network and its password being reset
+    (a known domain controller backdoor), and a service principal name added to an
+    ordinary user account (which makes its password crackable offline through
+    Kerberoasting).
+  rules:
+    - {EventID: 4728, TargetUserName: 'Domain Admins'}
+    - {EventID: 4732, TargetUserName: 'Administrators', MemberSid|endswith: '\test'}
+    - {EventID: 4657, ObjectValueName: 'DSRMAdminLogonBehavior'}
+    - {EventID: 4794}
+    - {EventID: 5136, AttributeLDAPDisplayName: 'servicePrincipalName'}
+
+benign:
+  description: >
+    Group and permission changes that happen during normal running, several of which a
+    careless "privileged group changed" rule would fire on.
+  groups:
+    - name: >
+        Domain join: the domain's Domain Admins group added to the local Administrators
+        group on the domain controller and a workstation. A privileged group gaining a
+        member, but a built-in group being nested by Windows, not a person being promoted.
+      rules:
+        - {EventID: 4732, MemberSid|endswith: '\Domain Admins'}
+    - name: >
+        A new local account automatically added to the workstation's default "None" group,
+        which every local account belongs to.
+      rules:
+        - {EventID: 4728, TargetUserName: 'None'}
+    - name: Windows services changing permissions on their own access tokens (Event 4670), evenly sampled.
+      rules:
+        - {EventID: 4670}
+      limit: 40
+
+exclude:
+  description: >
+    A run of 21 accounts and 220 groups named RandomUser_* and RandomGroup_* created by a
+    test account. This looks like test data being generated rather than an attack or
+    normal administration, so it is left out of both files rather than guessed. Also the
+    account-changed event (4738) recorded alongside the service principal name change,
+    which is a side effect of the same action.
+  rules:
+    - {TargetUserName|startswith: ['RandomUser_', 'RandomGroup_']}
+    - {EventID: 4738}

@@ -1,0 +1,111 @@
+id: DL-0007
+name: Remote execution over SMB admin shares (PsExec and Impacket patterns)
+status: experimental
+description: >
+  The hidden admin shares (ADMIN$ and C$) let an administrator reach a machine's disk over
+  the network. Tools like PsExec and Impacket use them to run commands remotely: copy a
+  program to ADMIN$, start it as a service, and read the output back. This rule watches
+  the target machine for four traces of that: a file written to an admin share (Security
+  Event ID 5145 with write access), a named pipe used by PsExec-style tools on IPC$, a
+  command whose output is redirected to \\127.0.0.1\ADMIN$\__ or C$\__ (how Impacket's
+  smbexec and wmiexec return results), and a service whose ImagePath is a cmd.exe
+  command line (how smbexec runs each command).
+author: Mohammed Alareimi
+created: 2026-12-21
+modified: 2026-12-21
+attack:
+  tactics: [LateralMovement]
+  techniques: [T1021.002]
+severity: High
+data_sources:
+  - table: LabWinEvent_CL
+    events: >
+      Windows Security Event ID 5145 (needs "Audit Detailed File Share"), Sysmon Event ID 1
+      (process creation) and Sysmon Event ID 13 (registry value set, for service ImagePath)
+queries:
+  sentinel:
+    query: |
+      LabWinEvent_CL
+      | where EventID in (5145, 1, 13)
+      | extend ShareName = tostring(EventData.ShareName),
+          RelativeTargetName = tostring(EventData.RelativeTargetName),
+          AccessList = tostring(EventData.AccessList),
+          SourceIp = tostring(EventData.IpAddress),
+          ShareUser = tostring(EventData.SubjectUserName),
+          Details = tostring(EventData.Details)
+      // 1. A file written to ADMIN$ or a drive share such as C$. %%4417 is the "WriteData / AddFile" right.
+      | extend AdminShareWrite = EventID == 5145
+          and ShareName matches regex @"(?i)\\(admin|[a-z])\$$"
+          and AccessList contains "%%4417"
+      // 2. Named pipes used by PsExec and its look-alikes.
+      | extend RemoteExecPipe = EventID == 5145 and ShareName endswith "IPC$"
+          and RelativeTargetName matches regex @"(?i)^(psexesvc|remcom|paexec|csexec)"
+      // 3. Impacket returns output through a file on the target's own admin share, addressed as 127.0.0.1.
+      | extend ImpacketOutput = EventID == 1
+          and CommandLine matches regex @"(?i)\\\\127\.0\.0\.1\\(admin|[a-z])\$\\__"
+      // 4. A service whose program is a cmd.exe command line (Impacket smbexec creates one per command).
+      | extend CmdLineService = EventID == 13
+          and TargetObject matches regex @"(?i)\\Services\\[^\\]+\\ImagePath$"
+          and Details matches regex @"(?i)(%+comspec%+|cmd(\.exe)?\s+/q\s+/c)"
+      | where AdminShareWrite or RemoteExecPipe or ImpacketOutput or CmdLineService
+      | extend Reason = case(
+          AdminShareWrite, strcat("file written to ", ShareName, ": ", RelativeTargetName),
+          RemoteExecPipe, strcat("remote execution pipe on IPC$: ", RelativeTargetName),
+          ImpacketOutput, "command output redirected to the local admin share (Impacket pattern)",
+          "service created to run a cmd.exe command line (Impacket smbexec pattern)")
+      | extend Who = iff(EventID == 5145, ShareUser, User)
+      | project TimeGenerated, Computer, Who, SourceIp, ShareName, RelativeTargetName, CommandLine, TargetObject, Reason
+    frequency: 1h
+    period: 1h
+    trigger: {operator: gt, threshold: 0}
+    entities:
+      - {type: Host, column: Computer}
+      - {type: Account, column: Who}
+      - {type: IP, column: SourceIp}
+  splunk: null
+  elastic: null
+tests:
+  - name: Catches PsExec on the target and Impacket smbexec and wmiexec
+    kind: attack
+    fixture: fixtures/T1021.002/attack.json
+    expect: {count: 20}
+  - name: Silent on a domain controller reading Group Policy and using IPC$ pipes
+    kind: benign
+    fixture: fixtures/T1021.002/benign.json
+    expect: {count: 0}
+false_positives:
+  - >
+    Software deployment tools (SCCM, PDQ Deploy, some RMM agents) copy installers to ADMIN$
+    and run them as services. Allow by the deploying account and source server, not by
+    turning off the admin share check.
+  - >
+    Administrators using PsExec for real support work. Better to know about it: many
+    organisations ban PsExec outside a jump host for exactly this reason.
+  - >
+    Backup or file-copy jobs that write to C$. Allow by account and source.
+blind_spots:
+  - >
+    Event 5145 is very noisy and many organisations do not collect it, or collect it only
+    for some shares. Without it, checks 1 and 2 see nothing.
+  - >
+    Renamed tools. PsExec's service and pipe names can be changed with a switch (-r), and
+    other tools use different names. The admin share write still fires; the pipe check
+    does not.
+  - >
+    Impacket's output path and service behaviour can be changed by anyone who edits the
+    script. Checks 3 and 4 catch the defaults, which most attackers use.
+  - >
+    This sees the target only. Spotting the machine the attacker connected from needs the
+    logon events (4624 type 3 with the same account) or network data.
+  - >
+    Remote execution that does not use SMB (WinRM, RDP, WMI over DCOM without the output
+    file) is not covered.
+references:
+  - https://attack.mitre.org/techniques/T1021/002/
+  - https://learn.microsoft.com/en-us/previous-versions/windows/it-pro/windows-10/security/threat-protection/auditing/event-5145
+  - https://github.com/redcanaryco/atomic-red-team/blob/master/atomics/T1021.002/T1021.002.md
+  - https://github.com/fortra/impacket
+  - https://redcanary.com/threat-detection-report/techniques/windows-admin-shares/
+changelog:
+  - date: 2026-12-21
+    change: Created with four checks. 20 of 20 attack events, 0 of 37 benign.
