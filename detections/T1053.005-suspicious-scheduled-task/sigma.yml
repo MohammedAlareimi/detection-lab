@@ -23,9 +23,9 @@ detection:
   task_created:
     EventID: 4698
   sel_script_host:
-    TaskContent|re: '(?i)<Command>[^<]*\?(powershell|pwsh|cmd|wscript|cscript|mshta|rundll32|regsvr32|certutil|bitsadmin|msbuild|installutil)(\.exe)?</Command>'
+    TaskContent|re: '(?i)<Command>([^<]*\\)?(powershell|pwsh|cmd|wscript|cscript|mshta|rundll32|regsvr32|certutil|bitsadmin|msbuild|installutil)(\.exe)?</Command>'
   sel_writable_folder:
-    TaskContent|re: '(?i)<Command>[^<]*(\(temp|tmp|appdata|downloads)\|\users\public\|\programdata\|\perflogs\)'
+    TaskContent|re: '(?i)<Command>[^<]*\\(temp|tmp|appdata|downloads|users\\public|programdata|perflogs)\\'
   condition: task_created and 1 of sel_*
 falsepositives:
   - Administrators scheduling their own PowerShell maintenance scripts
