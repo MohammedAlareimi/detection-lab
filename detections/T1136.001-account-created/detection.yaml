@@ -1,0 +1,107 @@
+id: DL-0006
+name: Local account created, or any new account made an administrator within an hour
+status: experimental
+description: >
+  Attackers create their own account so they can get back in even if the account they
+  first stole is reset. On a server or workstation the giveaway is a local account
+  (one that only exists on that machine), because organisations manage people through
+  the domain and almost never create local accounts by hand. On a domain controller
+  new accounts are routine, so there the giveaway is what happens next: the new
+  account being added to a privileged group straight away. This rule reads Windows
+  Security Event ID 4720 (user account created) and the group membership events
+  (4728, 4732, 4756), and raises an alert for any local account, and for any account
+  added to an administrative group within an hour of being created.
+author: Mohammed Alareimi
+created: 2026-12-21
+modified: 2026-12-21
+attack:
+  tactics: [Persistence]
+  techniques: [T1136.001, T1136.002]
+severity: Medium
+data_sources:
+  - table: LabWinEvent_CL
+    events: >
+      Windows Security Event ID 4720 (account created), 4728, 4732 and 4756 (member added to
+      a global, local or universal security group). Needs "Audit User Account Management"
+      and "Audit Security Group Management".
+queries:
+  sentinel:
+    query: |
+      // Privileged groups worth watching. Names are matched case-insensitively.
+      let PrivilegedGroups = dynamic(["Administrators", "Domain Admins", "Enterprise Admins",
+          "Schema Admins", "Account Operators", "Backup Operators", "Server Operators",
+          "Remote Desktop Users", "Remote Management Users"]);
+      let Created = LabWinEvent_CL
+          | where EventID == 4720
+          | extend NewAccount = tostring(EventData.TargetUserName),
+              NewAccountDomain = tostring(EventData.TargetDomainName),
+              NewAccountSid = tostring(EventData.TargetSid),
+              CreatedBy = strcat(tostring(EventData.SubjectDomainName), @"\", tostring(EventData.SubjectUserName))
+          // A local account's "domain" is the machine's own name.
+          | extend LocalAccount = toupper(NewAccountDomain) == toupper(tostring(split(Computer, ".")[0]))
+          | project CreatedTime = TimeGenerated, Computer, NewAccount, NewAccountDomain, NewAccountSid, CreatedBy, LocalAccount;
+      let AddedToPrivilegedGroup = LabWinEvent_CL
+          | where EventID in (4728, 4732, 4756)
+          | extend Group = tostring(EventData.TargetUserName), MemberSid = tostring(EventData.MemberSid)
+          | where Group in~ (PrivilegedGroups)
+          | project AddedTime = TimeGenerated, Group, MemberSid;
+      Created
+      | join kind=leftouter AddedToPrivilegedGroup on $left.NewAccountSid == $right.MemberSid
+      | summarize Groups = make_set_if(Group, AddedTime between (CreatedTime .. (CreatedTime + 1h)))
+          by CreatedTime, Computer, NewAccount, NewAccountDomain, CreatedBy, LocalAccount
+      | extend MadePrivileged = array_length(Groups) > 0
+      | where LocalAccount or MadePrivileged
+      | extend Reason = strcat(
+          iff(LocalAccount, "local account created; ", ""),
+          iff(MadePrivileged, strcat("added to ", strcat_array(Groups, ", "), " within an hour; "), ""))
+      | project TimeGenerated = CreatedTime, Computer, NewAccount, NewAccountDomain, CreatedBy, Reason
+    frequency: 1h
+    period: 2h
+    trigger: {operator: gt, threshold: 0}
+    entities:
+      - {type: Host, column: Computer}
+      - {type: Account, column: NewAccount}
+  splunk: null
+  elastic: null
+tests:
+  - name: Catches the three accounts created in the attack simulations
+    kind: attack
+    fixture: fixtures/T1136.001/attack.json
+    expect: {count: 3}
+  - name: Silent on creating a domain (krbtgt) and joining a machine to it
+    kind: benign
+    fixture: fixtures/T1136.001/benign.json
+    expect: {count: 0}
+false_positives:
+  - >
+    Build and imaging processes that create a local admin or support account on new
+    machines (often via LAPS or a provisioning script). Allow by the account name and the
+    build tool's account, and only during the build window if possible.
+  - >
+    Helpdesk staff creating a new admin account and adding it to Domain Admins the same
+    day. That is a real change that should have a ticket, so an alert is not wasted.
+blind_spots:
+  - >
+    An attacker who creates a domain account and waits more than an hour before adding it
+    to a group, or adds it to a group not on the list (one that has been delegated rights
+    another way), is not caught by the second check. Group changes on their own are
+    DL-0008's job.
+  - >
+    Enabling or renaming an existing disabled account (for example the built-in Guest or
+    a leaver's account) creates no 4720. Event 4722 (account enabled) is the next thing
+    to add.
+  - >
+    Accounts created in Entra ID (cloud) or on Linux never write these events.
+  - >
+    The join matches the new account's SID to the group member's SID. Most Windows
+    versions write both, but if a forwarder strips one of them the second check cannot
+    work.
+references:
+  - https://attack.mitre.org/techniques/T1136/001/
+  - https://attack.mitre.org/techniques/T1136/002/
+  - https://learn.microsoft.com/en-us/previous-versions/windows/it-pro/windows-10/security/threat-protection/auditing/event-4720
+  - https://learn.microsoft.com/en-us/previous-versions/windows/it-pro/windows-10/security/threat-protection/auditing/event-4732
+  - https://github.com/redcanaryco/atomic-red-team/blob/master/atomics/T1136.001/T1136.001.md
+changelog:
+  - date: 2026-12-21
+    change: Created. 3 of 3 attack account creations, 0 alerts on domain set-up and domain join.

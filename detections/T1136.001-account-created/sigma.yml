@@ -1,0 +1,26 @@
+title: User Account Created
+id: c3cd993d-01bf-4744-9785-6b9b23307580
+status: experimental
+description: >
+  Detects user accounts created (Security event 4720). This is broader than the Sentinel
+  version: telling a local account from a domain account means comparing the account's
+  domain with the machine's short name, and spotting a new account made an administrator
+  needs a join with group events. Neither is expressed portably in Sigma, so this rule
+  is the starting point and the KQL is the real detection.
+references:
+  - https://attack.mitre.org/techniques/T1136/001/
+author: Mohammed Alareimi
+date: 2026-12-21
+tags:
+  - attack.persistence
+  - attack.t1136.001
+logsource:
+  product: windows
+  service: security
+detection:
+  account_created:
+    EventID: 4720
+  condition: account_created
+falsepositives:
+  - Routine account creation by administrators and provisioning tools
+level: low
