@@ -99,3 +99,5 @@ To deploy to your own Sentinel workspace, see [infra/sentinel/README.md](infra/s
 
 - Public datasets only. Nothing from any employer, ever.
 - Every claim in this README links to a test, a pull request or evidence.
+
+Code and documentation are under the [MIT License](LICENSE). The test fixtures are extracts of [Splunk Attack Data](https://github.com/splunk/attack_data) (Apache 2.0); see [NOTICE](NOTICE).
