@@ -2,7 +2,7 @@
 
 SIEM engineering lab: ATT&CK-mapped detections as code, each tested automatically against real public attack data, deployed to Microsoft Sentinel with Bicep and GitHub Actions, then taken through Splunk and Elastic from the same files.
 
-**Status:** building Phase 1 (Sentinel). The full README, architecture diagram and results table arrive with the first complete detection.
+**Status:** Phase 1 (Sentinel). All eight detections are written and tested automatically on every pull request; see the [coverage table](docs/techniques.md). Deployment to a live Sentinel workspace is in progress. The full README with architecture diagram arrives when that is done.
 
 ## Layout
 
@@ -11,10 +11,11 @@ SIEM engineering lab: ATT&CK-mapped detections as code, each tested automaticall
 | `detections/` | One folder per detection: `detection.yaml`, Sigma version, write-up |
 | `fixtures/` | Small attack and normal-activity samples the tests run against |
 | `lab/` | Python tooling: `validate`, `parse` (Windows XML to table rows), `fixtures build` |
+| `scripts/` | `fetch_datasets.py`: downloads and checksums the public raw data the fixtures come from |
 | `schemas/` | JSON Schema for detection files |
 | `tests/` | Unit tests for the tooling, and detection tests |
 | `infra/sentinel/` | Bicep for the Sentinel environment |
-| `docs/` | Detection format, how testing works, techniques in scope |
+| `docs/` | Detection format, how testing works, coverage table |
 
 ## Run the checks
 
