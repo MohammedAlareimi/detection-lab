@@ -1,0 +1,115 @@
+id: DL-0008
+name: Account given admin rights or a hidden way back in (privileged group, DSRM backdoor, SPN on a user)
+status: experimental
+description: >
+  Once attackers have an account, they change it so it keeps working and has more power.
+  This rule watches three changes in Active Directory and on domain controllers: a member
+  added to a privileged group such as Domain Admins (and flags it louder if the account
+  added itself), the Directory Services Restore Mode (DSRM) administrator being allowed to
+  log on over the network or having its password reset, which turns a recovery account
+  into a backdoor on every domain controller, and a service principal name (SPN) added to
+  an ordinary user account, which lets anyone request a ticket encrypted with that user's
+  password and crack it offline (Kerberoasting).
+author: Mohammed Alareimi
+created: 2026-12-21
+modified: 2026-12-21
+attack:
+  tactics: [Persistence, PrivilegeEscalation]
+  techniques: [T1098]
+severity: High
+data_sources:
+  - table: LabWinEvent_CL
+    events: >
+      Windows Security 4728, 4732, 4756 (member added to a group), 4657 (registry value
+      changed, needs a SACL on the Lsa key), 4794 (DSRM password set) and 5136 (directory
+      object changed, needs "Audit Directory Service Changes")
+queries:
+  sentinel:
+    query: |
+      let PrivilegedGroups = dynamic(["Administrators", "Domain Admins", "Enterprise Admins",
+          "Schema Admins", "Account Operators", "Backup Operators", "Server Operators",
+          "Remote Desktop Users", "Remote Management Users", "DnsAdmins",
+          "Group Policy Creator Owners"]);
+      LabWinEvent_CL
+      | where EventID in (4728, 4732, 4756, 4657, 4794, 5136)
+      | extend Group = tostring(EventData.TargetUserName),
+          MemberSid = tostring(EventData.MemberSid),
+          MemberName = tostring(EventData.MemberName),
+          Actor = tostring(EventData.SubjectUserName),
+          ActorSid = tostring(EventData.SubjectUserSid)
+      // 1. Someone added to a privileged group. Windows nesting Domain Admins (RID 512) or
+      //    Enterprise Admins (RID 519) into local Administrators at domain join is excluded.
+      | extend PrivilegedGroupAdd = EventID in (4728, 4732, 4756)
+          and Group in~ (PrivilegedGroups)
+          and not(MemberSid matches regex @"(?i)(\\(domain|enterprise) admins$|-51[29]$)")
+      | extend SelfAdd = PrivilegedGroupAdd and MemberSid =~ ActorSid
+      // 2. DSRM backdoor: network logon allowed for the restore account, or its password set.
+      | extend DsrmBackdoor = (EventID == 4657 and tostring(EventData.ObjectValueName) =~ "DsrmAdminLogonBehavior")
+          or EventID == 4794
+      // 3. A service principal name added to a user account (Kerberoasting set-up).
+      | extend SpnOnUser = EventID == 5136
+          and tostring(EventData.AttributeLDAPDisplayName) =~ "servicePrincipalName"
+          and tostring(EventData.ObjectClass) =~ "user"
+      | where PrivilegedGroupAdd or DsrmBackdoor or SpnOnUser
+      | extend Target = case(
+          PrivilegedGroupAdd, iff(isnotempty(MemberName) and MemberName != "-", MemberName, MemberSid),
+          SpnOnUser, tostring(EventData.ObjectDN),
+          "DSRM administrator")
+      | extend Reason = case(
+          SelfAdd, strcat("account added itself to ", Group),
+          PrivilegedGroupAdd, strcat("added to ", Group),
+          DsrmBackdoor and EventID == 4657, strcat("DsrmAdminLogonBehavior set to ", tostring(EventData.NewValue)),
+          DsrmBackdoor, "DSRM administrator password set",
+          strcat("SPN added to a user account: ", tostring(EventData.AttributeValue)))
+      | project TimeGenerated, Computer, Actor, Target, Reason
+    frequency: 1h
+    period: 1h
+    trigger: {operator: gt, threshold: 0}
+    entities:
+      - {type: Host, column: Computer}
+      - {type: Account, column: Actor}
+  splunk: null
+  elastic: null
+tests:
+  - name: Catches privileged group additions, the DSRM backdoor and an SPN added to a user
+    kind: attack
+    fixture: fixtures/T1098/attack.json
+    expect: {count: 7}
+  - name: Silent on domain join group nesting, the default None group and token permission changes
+    kind: benign
+    fixture: fixtures/T1098/benign.json
+    expect: {count: 0}
+false_positives:
+  - >
+    Planned promotions: a new administrator joining the team. These should come with a
+    change ticket; the alert is the check that one exists.
+  - >
+    Identity management tools (provisioning systems, privileged access management products)
+    that add and remove group members automatically. Allow by the tool's service account.
+  - >
+    Service accounts legitimately given an SPN when a new application is installed. Usually
+    done once, by an administrator, with a change record.
+blind_spots:
+  - >
+    Rights given without a group: delegated permissions on an OU, a GPO edit, or
+    AdminSDHolder changes give power without any 4728 or 4732. Those need 5136 rules of
+    their own.
+  - >
+    Groups not on the list. Organisations often have their own admin groups ("Server
+    Admins", "Tier 0"). Add them to PrivilegedGroups.
+  - >
+    The DSRM registry check needs auditing (a SACL) on HKLM\System\CurrentControlSet\Control\Lsa;
+    without it Windows writes no 4657. Sysmon registry events are an alternative.
+  - >
+    Cloud identity (Entra ID roles, Microsoft 365 admin roles) never writes these events.
+references:
+  - https://attack.mitre.org/techniques/T1098/
+  - https://attack.mitre.org/techniques/T1558/003/
+  - https://learn.microsoft.com/en-us/previous-versions/windows/it-pro/windows-10/security/threat-protection/auditing/event-4794
+  - https://learn.microsoft.com/en-us/previous-versions/windows/it-pro/windows-10/security/threat-protection/auditing/event-5136
+  - https://learn.microsoft.com/en-us/previous-versions/windows/it-pro/windows-10/security/threat-protection/auditing/event-4732
+  - https://adsecurity.org/?p=1785
+  - https://github.com/redcanaryco/atomic-red-team/blob/master/atomics/T1098/T1098.md
+changelog:
+  - date: 2026-12-21
+    change: Created with three checks. 7 of 7 attack events, 0 of 43 benign.
