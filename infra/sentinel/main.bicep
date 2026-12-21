@@ -26,6 +26,12 @@ param ingestionPrincipalType string = 'User'
 @description('Deploy the analytics rules from rules.generated.json.')
 param deployRules bool = true
 
+@description('Deploy the SOAR triage playbook (Logic App, Consumption plan).')
+param deployPlaybook bool = false
+
+@description('Object ID of the "Azure Security Insights" service principal, so Sentinel can run the playbook. Empty skips the automation rule.')
+param sentinelPrincipalId string = ''
+
 var tableName = 'LabWinEvent_CL'
 var streamName = 'Custom-LabWinEvent'
 // One schema for the fixtures, the emulator tests, the table and the ingestion stream.
@@ -117,6 +123,15 @@ module rules 'modules/rules.bicep' = if (deployRules) {
     rules: loadJsonContent('rules.generated.json')
   }
   dependsOn: [table]
+}
+
+module playbook 'modules/playbook.bicep' = if (deployPlaybook) {
+  name: 'sentinel-triage-playbook'
+  params: {
+    location: location
+    workspaceName: workspaceName
+    sentinelPrincipalId: sentinelPrincipalId
+  }
 }
 
 output ingestionEndpoint string = endpoint.properties.logsIngestion.endpoint

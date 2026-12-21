@@ -1,0 +1,78 @@
+{
+  "$schema": "https://schema.management.azure.com/providers/Microsoft.Logic/schemas/2016-06-01/workflowdefinition.json#",
+  "contentVersion": "1.0.0.0",
+  "parameters": {
+    "$connections": { "type": "Object", "defaultValue": {} },
+    "triage": { "type": "Object", "defaultValue": {} },
+    "apiVersion": { "type": "String", "defaultValue": "2024-03-01" }
+  },
+  "triggers": {
+    "Microsoft_Sentinel_incident": {
+      "type": "ApiConnectionWebhook",
+      "inputs": {
+        "host": { "connection": { "name": "@parameters('$connections')['azuresentinel']['connectionId']" } },
+        "body": { "callback_url": "@{listCallbackUrl()}" },
+        "path": "/incident-creation"
+      }
+    }
+  },
+  "actions": {
+    "Detection_id": {
+      "type": "Compose",
+      "runAfter": {},
+      "inputs": "@first(split(coalesce(triggerBody()?['object']?['properties']?['title'], ''), ' '))"
+    },
+    "Incident_url": {
+      "type": "Compose",
+      "runAfter": { "Detection_id": ["Succeeded"] },
+      "inputs": "@concat('https://management.azure.com', triggerBody()?['object']?['id'])"
+    },
+    "Is_a_lab_detection": {
+      "type": "If",
+      "runAfter": { "Incident_url": ["Succeeded"] },
+      "expression": { "and": [ { "equals": [ "@contains(parameters('triage'), outputs('Detection_id'))", true ] } ] },
+      "actions": {
+        "Add_triage_comment": {
+          "type": "Http",
+          "runAfter": {},
+          "inputs": {
+            "method": "PUT",
+            "uri": "@concat(outputs('Incident_url'), '/comments/', guid(), '?api-version=', parameters('apiVersion'))",
+            "body": { "properties": { "message": "@parameters('triage')[outputs('Detection_id')]['message']" } },
+            "authentication": { "type": "ManagedServiceIdentity", "audience": "https://management.azure.com" }
+          }
+        },
+        "Get_incident": {
+          "type": "Http",
+          "runAfter": { "Add_triage_comment": ["Succeeded"] },
+          "inputs": {
+            "method": "GET",
+            "uri": "@concat(outputs('Incident_url'), '?api-version=', parameters('apiVersion'))",
+            "authentication": { "type": "ManagedServiceIdentity", "audience": "https://management.azure.com" }
+          }
+        },
+        "Tag_and_set_status": {
+          "type": "Http",
+          "runAfter": { "Get_incident": ["Succeeded"] },
+          "inputs": {
+            "method": "PUT",
+            "uri": "@concat(outputs('Incident_url'), '?api-version=', parameters('apiVersion'))",
+            "body": {
+              "etag": "@body('Get_incident')?['etag']",
+              "properties": {
+                "title": "@body('Get_incident')?['properties']?['title']",
+                "description": "@body('Get_incident')?['properties']?['description']",
+                "severity": "@body('Get_incident')?['properties']?['severity']",
+                "status": "@if(equals(body('Get_incident')?['properties']?['severity'], 'High'), 'Active', body('Get_incident')?['properties']?['status'])",
+                "labels": "@union(coalesce(body('Get_incident')?['properties']?['labels'], json('[]')), parameters('triage')[outputs('Detection_id')]['labels'])"
+              }
+            },
+            "authentication": { "type": "ManagedServiceIdentity", "audience": "https://management.azure.com" }
+          }
+        }
+      },
+      "else": { "actions": {} }
+    }
+  },
+  "outputs": {}
+}

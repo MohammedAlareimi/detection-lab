@@ -20,6 +20,22 @@ All eight detections were deployed to a Microsoft Sentinel workspace from [`infr
 ## What the live run changed
 The replay showed events taking about seven minutes to arrive. DL-0005 (password spray) had been scheduled every ten minutes over the last ten minutes, which means late events can fall between two runs and never be checked. It now runs hourly over the last hour, still counting in ten-minute buckets. The offline tests could not have shown this, because the emulator has no ingestion delay. That is the reason to run detections in the real product as well as in CI.
 
+## 21 December 2026: SOAR playbook live
+The [triage playbook](../../infra/sentinel/playbooks/README.md) was deployed at 22:04, and the next batch of eight incidents (numbers 51 to 58, created at 22:05) ran through it automatically.
+
+| Check | Result |
+|---|---|
+| Incidents triaged | 8 of 8, each within about 15 seconds of creation |
+| Triage comment | Added to every incident: ATT&CK links, severity, numbered first steps, link to the write-up |
+| Tags | Technique IDs (DL-0006 gets both `T1136.001` and `T1136.002`) plus `auto-triaged` |
+| Status | The three High severity incidents (DL-0001, DL-0007, DL-0008) moved to Active; the five Medium stayed New |
+
+![Incidents 51 to 58 with the tags and status the playbook set, and the start of each triage comment](sentinel-playbook-2026-12-21.png)
+
+The query shows only the first line of each comment; the full comment has the numbered steps and the link to the write-up.
+
+The same run showed that redeploying a scheduled rule makes Sentinel run it at once. The playbook launcher redeployed the rules, so it raised a duplicate batch of incidents for events still inside the look-back window. Playbook deployments now leave the rules untouched (`deployRules=false`).
+
 ## What this does and does not prove
 - **Proves:** the Bicep deploys cleanly, the custom table and ingestion pipeline work end to end, each rule's KQL runs in Sentinel itself (not only in the emulator), entity mapping and ATT&CK mapping are accepted, and each rule raises an incident on attack data.
 - **Does not prove:** exact alert counts. Replayed timestamps are packed close together (see [`lab/ingest.py`](../../lab/ingest.py)), so rules that count per time window can merge separate attacks into one alert. Exact counts are checked in CI against the original timestamps.
