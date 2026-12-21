@@ -1,0 +1,34 @@
+title: Scheduled Task Created That Runs a Script Host or a Program From a Writable Folder
+id: 6db4e413-26e3-41ca-a801-407f3bad2daf
+status: experimental
+description: >
+  Detects new scheduled tasks (Security 4698) whose action runs a script host or a
+  commonly abused built-in tool, or a program in a user-writable folder. The Sentinel
+  version also flags programs given with no folder, which Sigma cannot express without
+  field extraction.
+references:
+  - https://attack.mitre.org/techniques/T1053/005/
+author: Mohammed Alareimi
+date: 2026-12-21
+tags:
+  - attack.persistence
+  - attack.privilege-escalation
+  - attack.execution
+  - attack.t1053.005
+logsource:
+  product: windows
+  service: security
+  definition: 'Requires Audit Other Object Access Events'
+detection:
+  task_created:
+    EventID: 4698
+  sel_script_host:
+    TaskContent|re: '(?i)<Command>[^<]*\?(powershell|pwsh|cmd|wscript|cscript|mshta|rundll32|regsvr32|certutil|bitsadmin|msbuild|installutil)(\.exe)?</Command>'
+  sel_writable_folder:
+    TaskContent|re: '(?i)<Command>[^<]*(\(temp|tmp|appdata|downloads)\|\users\public\|\programdata\|\perflogs\)'
+  condition: task_created and 1 of sel_*
+falsepositives:
+  - Administrators scheduling their own PowerShell maintenance scripts
+  - Management agents that schedule PowerShell
+  - Per-user applications that keep an updater in AppData or ProgramData
+level: medium

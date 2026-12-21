@@ -1,0 +1,58 @@
+title: PowerShell Started With a Download, Hidden Code, a Downgrade or a Known Attack Tool
+id: 92cc7f7e-28da-41de-81d3-3128a45f9097
+status: experimental
+description: >
+  Detects new PowerShell processes whose command line downloads code, carries an encoded
+  command, decodes Base64, runs code from an alternate data stream, opens a TCP reverse
+  shell, starts the version 2 engine, or names a well-known attack tool.
+references:
+  - https://attack.mitre.org/techniques/T1059/001/
+author: Mohammed Alareimi
+date: 2026-12-21
+tags:
+  - attack.execution
+  - attack.t1059.001
+logsource:
+  category: process_creation
+  product: windows
+detection:
+  powershell_process:
+    - Image|endswith:
+        - '\powershell.exe'
+        - '\pwsh.exe'
+    - OriginalFileName:
+        - 'PowerShell.EXE'
+        - 'pwsh.dll'
+  sel_download:
+    CommandLine|contains:
+      - 'DownloadString'
+      - 'DownloadFile'
+      - 'DownloadData'
+      - 'Net.WebClient'
+      - 'Invoke-WebRequest'
+      - 'Invoke-RestMethod'
+      - 'Start-BitsTransfer'
+      - 'ServerXmlHttp'
+      - 'WinHttp.WinHttpRequest'
+  sel_encoded:
+    CommandLine|re: '(?i)\s[-/]e[a-z]*\s+[a-z0-9+/]{20,}={0,2}'
+  sel_other:
+    CommandLine|contains:
+      - 'FromBase64String'
+      - 'Net.Sockets.TCPClient'
+      - 'Invoke-Mimikatz'
+      - 'SharpHound'
+      - 'Invoke-BloodHound'
+      - 'Invoke-Kerberoast'
+      - 'PowerView'
+      - 'Invoke-Shellcode'
+      - 'Invoke-ReflectivePEInjection'
+      - 'Get-GPPPassword'
+      - 'PowerSploit'
+  sel_downgrade:
+    CommandLine|re: '(?i)\s[-/]v(ersion)?\s+2(\.0)?(\s|$)'
+  condition: powershell_process and 1 of sel_*
+falsepositives:
+  - Management agents that launch PowerShell with -EncodedCommand
+  - Installers that download and run a script
+level: medium

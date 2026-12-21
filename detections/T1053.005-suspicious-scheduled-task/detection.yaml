@@ -1,0 +1,95 @@
+id: DL-0003
+name: Scheduled task created that runs a script host, a program from a writable folder, or a program with no path
+status: experimental
+description: >
+  Attackers create scheduled tasks to run their code again after a reboot or logon, or to
+  run it as SYSTEM. Software installers create scheduled tasks too, all the time, so
+  "a task was created" is not enough. Windows Security Event ID 4698 records the full
+  definition of every new task, however it was made (schtasks.exe, PowerShell, the
+  Task Scheduler API or a remote tool). This rule reads the program the task will run
+  from that definition and raises an alert when the program is a script host or a
+  built-in tool attackers abuse (PowerShell, cmd, mshta, rundll32 and similar), sits in
+  a folder any user can write to (Temp, AppData, Public, ProgramData), or is given with
+  no folder at all, which installers almost never do.
+author: Mohammed Alareimi
+created: 2026-12-21
+modified: 2026-12-21
+attack:
+  tactics: [Persistence, PrivilegeEscalation, Execution]
+  techniques: [T1053.005]
+severity: Medium
+data_sources:
+  - table: LabWinEvent_CL
+    events: Windows Security Event ID 4698 (A scheduled task was created). Needs "Audit Other Object Access Events" enabled.
+queries:
+  sentinel:
+    query: |
+      LabWinEvent_CL
+      | where EventID == 4698
+      | extend TaskName = tostring(EventData.TaskName),
+          TaskContent = tostring(EventData.TaskContent),
+          CreatedBy = strcat(tostring(EventData.SubjectDomainName), @"\", tostring(EventData.SubjectUserName))
+      // The task definition is XML. Pull out the program the task runs and its arguments.
+      | extend Command = replace_string(extract(@"<Command>([^<]*)</Command>", 1, TaskContent), '"', '')
+      | extend Arguments = extract(@"<Arguments>([^<]*)</Arguments>", 1, TaskContent)
+      | extend Program = tolower(extract(@"([^\\]+)$", 1, Command))
+      // Three independent reasons to look closer.
+      | extend ScriptHost = Program matches regex @"^(powershell|pwsh|cmd|wscript|cscript|mshta|rundll32|regsvr32|certutil|bitsadmin|msbuild|installutil)(\.exe)?$"
+      | extend WritableFolder = Command matches regex @"(?i)\\(temp|tmp|appdata|downloads)\\|\\users\\public\\|\\programdata\\|\\perflogs\\"
+      | extend NoPath = isnotempty(Command) and Command !contains @"\"
+      | where ScriptHost or WritableFolder or NoPath
+      | extend Reason = strcat(
+          iff(ScriptHost, "runs a script host or abused built-in tool; ", ""),
+          iff(WritableFolder, "runs from a user-writable folder; ", ""),
+          iff(NoPath, "program given with no folder; ", ""))
+      | project TimeGenerated, Computer, CreatedBy, TaskName, Command, Arguments, Reason
+    frequency: 1h
+    period: 1h
+    trigger: {operator: gt, threshold: 0}
+    entities:
+      - {type: Host, column: Computer}
+      - {type: Account, column: CreatedBy}
+  splunk: null
+  elastic: null
+tests:
+  - name: Catches the four tasks made by the Atomic Red Team T1053.005 tests
+    kind: attack
+    fixture: fixtures/T1053.005/attack.json
+    expect: {count: 4}
+  - name: Silent on tasks made by Edge, Firefox, Visual Studio, Npcap, a security agent and Explorer
+    kind: benign
+    fixture: fixtures/T1053.005/benign.json
+    expect: {count: 0}
+false_positives:
+  - >
+    Administrators scheduling their own PowerShell or batch maintenance scripts. These are
+    worth knowing about anyway; allow them by task name and creator once reviewed.
+  - >
+    Management tools (SCCM, Intune, RMM agents) that schedule PowerShell. Allow by the
+    creating account and task folder, not by removing the script host check.
+  - >
+    Some installers stage an updater in ProgramData or AppData (common for per-user apps
+    such as Teams or Zoom). Allow the specific path once confirmed.
+blind_spots:
+  - >
+    A task that runs a signed program from Program Files with malicious arguments (for
+    example a legitimate remote access tool) passes all three checks. The Arguments
+    column is in the alert for that reason, but the rule does not score it.
+  - >
+    Changing an existing task (Event ID 4702) instead of creating one is not covered.
+    Attackers sometimes hijack a disabled built-in task for exactly this reason. Adding
+    4702 to the same logic is the next step.
+  - >
+    Tasks that run a COM handler instead of a program have no Command and are ignored.
+  - >
+    Needs the "Audit Other Object Access Events" policy. It is off by default on many
+    builds, and without it Windows writes no 4698 events.
+references:
+  - https://attack.mitre.org/techniques/T1053/005/
+  - https://learn.microsoft.com/en-us/previous-versions/windows/it-pro/windows-10/security/threat-protection/auditing/event-4698
+  - https://github.com/redcanaryco/atomic-red-team/blob/master/atomics/T1053.005/T1053.005.md
+  - https://redcanary.com/threat-detection-report/techniques/scheduled-task/
+  - https://github.com/SigmaHQ/sigma/blob/master/rules/windows/builtin/security/win_security_susp_scheduled_task_creation.yml
+changelog:
+  - date: 2026-12-21
+    change: Created with three checks on the task's program. 4 of 4 attack tasks, 0 of 13 benign.

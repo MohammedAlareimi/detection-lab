@@ -1,0 +1,105 @@
+id: DL-0002
+name: PowerShell started with a download, hidden code, a downgrade or a known attack tool
+status: experimental
+description: >
+  PowerShell is on every Windows machine and administrators use it all day, so
+  "PowerShell ran" is not suspicious on its own. What attackers do with it usually is.
+  This rule looks at the command line of every new PowerShell process and raises an
+  alert when it shows one of seven behaviours that ordinary admin work rarely needs:
+  downloading code from the internet, an encoded (Base64) command, decoding Base64
+  inside the command, running a script hidden in an NTFS alternate data stream, a TCP
+  reverse shell, starting the old version 2 engine to get around logging, or the name
+  of a well-known attack tool. The alert says which behaviours were seen.
+author: Mohammed Alareimi
+created: 2026-12-21
+modified: 2026-12-21
+attack:
+  tactics: [Execution]
+  techniques: [T1059.001]
+severity: Medium
+data_sources:
+  - table: LabWinEvent_CL
+    events: Sysmon Event ID 1 (ProcessCreate)
+queries:
+  sentinel:
+    query: |
+      // New PowerShell processes, including renamed copies (OriginalFileName comes from the file's own metadata).
+      LabWinEvent_CL
+      | where EventID == 1
+      | extend OriginalFileName = tostring(EventData.OriginalFileName)
+      | where Image endswith @"\powershell.exe" or Image endswith @"\pwsh.exe"
+          or OriginalFileName in~ ("PowerShell.EXE", "pwsh.dll")
+      // One flag per behaviour. (?i) makes each pattern ignore case.
+      | extend Download = CommandLine matches regex @"(?i)(downloadstring|downloadfile|downloaddata|net\.webclient|invoke-webrequest|\biwr\b|invoke-restmethod|\birm\b|start-bitstransfer|serverxmlhttp|winhttp\.winhttprequest|\.load\(\s*.https?://)"
+      | extend Encoded = CommandLine matches regex @"(?i)\s[-/]e[a-z]*\s+[a-z0-9+/]{20,}={0,2}"
+      | extend Decode = CommandLine matches regex @"(?i)frombase64string"
+      | extend StreamExec = CommandLine matches regex @"(?is)-stream\b.*(invoke-expression|\biex\b)"
+      | extend ReverseShell = CommandLine matches regex @"(?i)net\.sockets\.tcpclient"
+      | extend Downgrade = CommandLine matches regex @"(?i)\s[-/]v(ersion)?\s+2(\.0)?(\s|$|\x22)"
+      | extend AttackTool = CommandLine matches regex @"(?i)(invoke-mimikatz|sharphound|invoke-bloodhound|invoke-kerberoast|powerview|invoke-shellcode|invoke-reflectivepeinjection|get-gpppassword|powersploit)"
+      | extend Behaviours = strcat(
+          iff(Download, "download; ", ""),
+          iff(Encoded, "encoded command; ", ""),
+          iff(Decode, "Base64 decoding; ", ""),
+          iff(StreamExec, "runs code from an alternate data stream; ", ""),
+          iff(ReverseShell, "reverse shell; ", ""),
+          iff(Downgrade, "PowerShell v2 downgrade; ", ""),
+          iff(AttackTool, "known attack tool; ", ""))
+      | where isnotempty(Behaviours)
+      | project TimeGenerated, Computer, User, ParentImage, Image, CommandLine, Behaviours
+    frequency: 1h
+    period: 1h
+    trigger: {operator: gt, threshold: 0}
+    entities:
+      - {type: Host, column: Computer}
+      - {type: Account, column: User}
+      - {type: Process, column: CommandLine}
+  splunk: null
+  elastic: null
+tests:
+  - name: Catches every malicious PowerShell launch in the Atomic Red Team T1059.001 run
+    kind: attack
+    fixture: fixtures/T1059.001/attack.json
+    expect: {count: 97}
+  - name: Silent on plain admin PowerShell, an interactive window and the Splunk forwarder
+    kind: benign
+    fixture: fixtures/T1059.001/benign.json
+    expect: {count: 0}
+false_positives:
+  - >
+    Software deployment and management tools (SCCM, Intune, RMM agents) often launch
+    PowerShell with -EncodedCommand to avoid quoting problems. Tune by parent process and
+    signer, for example ParentImage of the known agent, never by removing the encoded check.
+  - >
+    Install scripts that download from the internet (for example Chocolatey's
+    "iex ((New-Object Net.WebClient).DownloadString(...))" installer). Allow the specific
+    URL or domain, not the technique.
+  - >
+    Red team and penetration testing activity, which is the point.
+blind_spots:
+  - >
+    Only the process command line is checked. Code typed into an interactive window, or
+    run from a .ps1 file on disk, does not appear in it. PowerShell Script Block Logging
+    (Event ID 4104) records the code itself after decoding and is the right second layer.
+  - >
+    Obfuscation can hide every keyword here, for example by building "DownloadString" from
+    pieces at run time. The encoded-command check still catches the common way of
+    delivering such code, but string-building inside a .ps1 file would not be seen.
+  - >
+    PowerShell without powershell.exe (for example System.Management.Automation loaded
+    into another program, or a custom runspace) creates no PowerShell process at all.
+    Sysmon Event ID 7 for System.Management.Automation.dll loads would cover this.
+  - >
+    The attack tool list is short on purpose; renaming a function defeats it. It is a
+    cheap extra signal, not the main one.
+references:
+  - https://attack.mitre.org/techniques/T1059/001/
+  - https://github.com/redcanaryco/atomic-red-team/blob/master/atomics/T1059.001/T1059.001.md
+  - https://redcanary.com/threat-detection-report/techniques/powershell/
+  - https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.core/about/about_powershell_exe
+  - https://github.com/SigmaHQ/sigma/blob/master/rules/windows/process_creation/proc_creation_win_powershell_base64_encoded_cmd.yml
+  - https://github.com/SigmaHQ/sigma/blob/master/rules/windows/process_creation/proc_creation_win_powershell_download_iex.yml
+  - https://github.com/SigmaHQ/sigma/blob/master/rules/windows/process_creation/proc_creation_win_powershell_downgrade_attack.yml
+changelog:
+  - date: 2026-12-21
+    change: Created with seven behaviour checks. 97 of 97 attack launches, 0 of 166 benign.

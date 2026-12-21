@@ -28,8 +28,10 @@ def test_types_and_dynamic_eventdata(engine, load, fixture):
     eid10 = sum(1 for r in rows if r["EventID"] == 10)
     # EventID is an int, so numeric comparison must work
     assert engine.count(table, "LabWinEvent_CL | where EventID == 10") == eid10
-    # TimeGenerated is a datetime: every row falls inside the dataset's years
-    assert engine.count(table, "LabWinEvent_CL | where TimeGenerated between (datetime(2019-01-01) .. datetime(2023-01-01))") == len(rows)
+    # TimeGenerated is a datetime: every row falls between the fixture's own first and last timestamps
+    first, last = min(r["TimeGenerated"] for r in rows), max(r["TimeGenerated"] for r in rows)
+    window = f"LabWinEvent_CL | where TimeGenerated between (datetime({first}) .. datetime({last}))"
+    assert engine.count(table, window) == len(rows)
     # EventData is dynamic: a field read from it must agree with the promoted column
     same = "LabWinEvent_CL | where EventID == 10 | where tostring(EventData.GrantedAccess) == GrantedAccess"
     assert engine.count(table, same) == eid10
