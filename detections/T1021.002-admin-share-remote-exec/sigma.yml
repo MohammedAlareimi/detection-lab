@@ -1,0 +1,59 @@
+title: File Written to an Admin Share or PsExec-Style Pipe Opened
+id: 4c98aa68-a624-4350-b185-59a6a091cd76
+status: experimental
+description: >
+  Detects files written to ADMIN$ or a drive share such as C$ (Security 5145 with
+  WriteData), and named pipes used by PsExec-style tools on IPC$.
+references:
+  - https://attack.mitre.org/techniques/T1021/002/
+author: Mohammed Alareimi
+date: 2026-12-21
+tags:
+  - attack.lateral-movement
+  - attack.t1021.002
+logsource:
+  product: windows
+  service: security
+  definition: 'Requires Audit Detailed File Share'
+detection:
+  share_access:
+    EventID: 5145
+  admin_share_write:
+    ShareName|re: '(?i)\\(admin|[a-z])\$$'
+    AccessList|contains: '%%4417'
+  remote_exec_pipe:
+    ShareName|endswith: 'IPC$'
+    RelativeTargetName|startswith:
+      - 'PSEXESVC'
+      - 'RemCom'
+      - 'PAExec'
+      - 'csexec'
+  condition: share_access and (admin_share_write or remote_exec_pipe)
+falsepositives:
+  - Software deployment tools that copy installers to ADMIN$
+  - Administrators using PsExec
+level: high
+---
+title: Impacket Command Output Redirected to the Local Admin Share
+id: 69db5791-9c42-4676-8287-f0bb3baac56f
+status: experimental
+description: >
+  Detects cmd.exe command lines that send their output to \\127.0.0.1\ADMIN$\__ or
+  C$\__, the default way Impacket smbexec and wmiexec return results.
+references:
+  - https://github.com/fortra/impacket
+author: Mohammed Alareimi
+date: 2026-12-21
+tags:
+  - attack.lateral-movement
+  - attack.t1021.002
+logsource:
+  category: process_creation
+  product: windows
+detection:
+  impacket_output:
+    CommandLine|re: '(?i)\\\\127\.0\.0\.1\\(admin|[a-z])\$\\__'
+  condition: impacket_output
+falsepositives:
+  - Unlikely
+level: high

@@ -1,0 +1,42 @@
+# How fixtures/T1021.002/*.json are built. Rebuild: python3 -m lab fixtures build T1021.002
+technique: T1021.002
+source:   # under datasets/splunk-attack-data
+  - T1021.002/atomic_red_team/windows-security-xml.log
+  - T1021.002/atomic_red_team/wmiexec_windows-sysmon.log
+
+attack:
+  description: >
+    Two remote execution tools that work over SMB admin shares. PsExec, seen from the
+    target through Security Event ID 5145 (network share object checked): it writes its
+    service (PSEXESVC.exe), a key file, cmd.exe and an output file to ADMIN$, then talks
+    to its service over named pipes on IPC$. Impacket smbexec and wmiexec, seen through
+    Sysmon: both run commands with cmd.exe /Q /c and send the output back through a file
+    on \\127.0.0.1\ADMIN$ or C$ named __<number>, and smbexec creates a service whose
+    ImagePath is a cmd.exe command line.
+  rules:
+    - {EventID: 5145, ShareName|endswith: 'ADMIN$', AccessList|contains: '%%4417'}
+    - {EventID: 5145, ShareName|endswith: 'IPC$', RelativeTargetName|startswith: 'PSEXESVC'}
+    - {EventID: 1, CommandLine|contains: ['\\127.0.0.1\ADMIN$\__', '\\127.0.0.1\C$\__output']}
+    - {EventID: 13, TargetObject|endswith: '\ImagePath', Details|contains: 'COMSPEC'}
+
+benign:
+  description: >
+    The domain controller's own machine account reading Group Policy from SYSVOL and
+    talking to the LSA over the lsarpc pipe on IPC$. This happens on every Windows
+    network all the time. Several of these events have write access to IPC$ (pipes are
+    opened read-write), so they prove the rule does not fire on IPC$ writes in general.
+  groups:
+    - name: Machine account share access (SYSVOL and IPC$).
+      rules:
+        - {EventID: 5145, SubjectUserName|endswith: '$'}
+
+exclude:
+  description: >
+    Left out of both files: PsExec opening files on ADMIN$ without writing (checking a
+    file is there before copying it), which belongs to the attack but is not what the
+    rule keys on, and the child processes Impacket started (the .bat runner and
+    calc.exe), which carry no sign of how they were launched.
+  rules:
+    - {EventID: 5145, ShareName|endswith: 'ADMIN$', AccessMask: ['0x10080', '0x20080']}
+    - {EventID: 1, Image|endswith: '\calc.exe'}
+    - {EventID: 1, ParentImage|endswith: '\cmd.exe', CommandLine|endswith: '.bat'}
