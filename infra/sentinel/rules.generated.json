@@ -190,8 +190,8 @@
     "description": "A password spray tries one or two common passwords against many accounts instead of many passwords against one account, which stays under account lockout limits. On the machine being sprayed it looks like a burst of failed logons for lots of different usernames. This rule counts failed logons (Event ID 4625, and Kerberos pre-auth failures, Event ID 4771, which is how a domain controller records a Kerberos spray) on each machine in ten-minute windows, and raises an alert when ten or more different accounts fail. It groups by the target machine, not by the source, because an attacker can change the source workstation name on every attempt (the test data includes one who did).",
     "severity": "Medium",
     "query": "LabWinEvent_CL\n| where EventID in (4625, 4771)\n| extend TargetUser = tolower(tostring(EventData.TargetUserName)),\n    SourceIp = trim_start(@\"::ffff:\", tostring(EventData.IpAddress)),\n    SourceWorkstation = tostring(EventData.WorkstationName),\n    FailureCode = tolower(iff(isnotempty(tostring(EventData.SubStatus)), tostring(EventData.SubStatus), tostring(EventData.Status)))\n// Count distinct accounts failing on each machine in ten-minute windows.\n| summarize Failures = count(),\n    Accounts = dcount(TargetUser),\n    SampleAccounts = make_set(TargetUser, 10),\n    SourceIps = make_set(SourceIp, 10),\n    SourceWorkstations = make_set(SourceWorkstation, 10),\n    FailureCodes = make_set(FailureCode, 5),\n    FirstSeen = min(TimeGenerated), LastSeen = max(TimeGenerated)\n    by Computer, Window = bin(TimeGenerated, 10m)\n| where Accounts >= 10\n| extend TimeGenerated = LastSeen\n| project TimeGenerated, Computer, Accounts, Failures, SampleAccounts, SourceIps, SourceWorkstations, FailureCodes, FirstSeen, LastSeen\n",
-    "queryFrequency": "PT10M",
-    "queryPeriod": "PT10M",
+    "queryFrequency": "PT1H",
+    "queryPeriod": "PT1H",
     "triggerOperator": "GreaterThan",
     "triggerThreshold": 0,
     "tactics": [

@@ -42,8 +42,8 @@ queries:
       | where Accounts >= 10
       | extend TimeGenerated = LastSeen
       | project TimeGenerated, Computer, Accounts, Failures, SampleAccounts, SourceIps, SourceWorkstations, FailureCodes, FirstSeen, LastSeen
-    frequency: 10m
-    period: 10m
+    frequency: 1h
+    period: 1h
     trigger: {operator: gt, threshold: 0}
     entities:
       - {type: Host, column: Computer}
@@ -96,5 +96,11 @@ references:
   - https://github.com/redcanaryco/atomic-red-team/blob/master/atomics/T1110.003/T1110.003.md
   - https://github.com/mvelazc0/PurpleSharp
 changelog:
+  - date: 2026-12-21
+    change: >
+      Schedule changed from every 10 minutes over 10 minutes to hourly over an hour, after the
+      first live replay showed events taking about 7 minutes to arrive. With a 10-minute window,
+      late events can fall between two runs and never be checked. The query already counts in
+      fixed 10-minute buckets, so the detection logic is unchanged.
   - date: 2026-12-21
     change: Created. 7 of 7 sprays alerted (337 failed logons), 0 alerts on 228 benign events.
