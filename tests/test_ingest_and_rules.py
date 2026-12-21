@@ -54,3 +54,10 @@ def test_iso_durations():
 def test_generated_rules_file_is_up_to_date():
     """infra/sentinel/rules.generated.json must be rebuilt whenever a detection changes."""
     assert sentinel.is_up_to_date(), "run: python -m lab rules build"
+
+
+def test_only_rules_for_tables_in_the_lab_workspace_are_deployed():
+    deployed = {r["id"] for r in sentinel.build_rules()}
+    everything = {r["id"] for r in sentinel.build_rules(tables={"LabWinEvent_CL", "AWSCloudTrail", "SigninLogs"})}
+    assert "DL-0009" not in deployed and "DL-0010" not in deployed
+    assert {"DL-0009", "DL-0010"} <= everything

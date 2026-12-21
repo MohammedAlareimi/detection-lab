@@ -19,7 +19,7 @@ from pathlib import Path
 
 import yaml
 
-from lab import parse
+from lab import cloud, parse
 from lab.select import every_nth, select
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -37,9 +37,15 @@ def build(technique: str) -> dict[str, int]:
     manifest = yaml.safe_load((folder / "manifest.yaml").read_text(encoding="utf-8"))
     # `source` is one file or a list of files under the datasets folder.
     sources = manifest["source"] if isinstance(manifest["source"], list) else [manifest["source"]]
+    # Windows fixtures go to LabWinEvent_CL; cloud fixtures name the Sentinel table they mimic.
+    table = manifest.get("table", cloud.WINDOWS_TABLE)
     rows = []
     for source in sources:
-        rows.extend(parse.iter_events(datasets_dir() / source, dataset=f"splunk-attack-data/{source}"))
+        dataset = f"splunk-attack-data/{source}"
+        if table == cloud.WINDOWS_TABLE:
+            rows.extend(parse.iter_events(datasets_dir() / source, dataset=dataset))
+        else:
+            rows.extend(cloud.iter_rows(table, datasets_dir() / source, dataset=dataset))
 
     excluded = select(rows, manifest.get("exclude", {}).get("rules", []))
     excluded_ids = {id(r) for r in excluded}

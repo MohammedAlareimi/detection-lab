@@ -19,7 +19,9 @@ import urllib.request
 from datetime import datetime, timedelta
 from pathlib import Path
 
-from lab.parse import COLUMNS
+import yaml
+
+from lab import cloud
 
 DEFAULT_DB = "NetDefaultDB"  # the database the emulator starts with
 
@@ -33,27 +35,35 @@ def table_name(fixture: Path) -> str:
     return "Fixture_" + re.sub(r"[^A-Za-z0-9]", "_", f"{fixture.parent.name}_{fixture.stem}")
 
 
-def create_table_command(name: str) -> str:
-    cols = ", ".join(f"['{col}']:{kql_type}" for col, kql_type in COLUMNS)
+def fixture_table(fixture: Path) -> str:
+    """The Sentinel table a fixture stands in for, from the manifest next to it."""
+    manifest = fixture.parent / "manifest.yaml"
+    if manifest.exists():
+        return yaml.safe_load(manifest.read_text(encoding="utf-8")).get("table", cloud.WINDOWS_TABLE)
+    return cloud.WINDOWS_TABLE
+
+
+def create_table_command(name: str, table: str = cloud.WINDOWS_TABLE) -> str:
+    cols = ", ".join(f"['{col}']:{kql_type}" for col, kql_type in cloud.columns(table))
     return f".create table ['{name}'] ({cols})"
 
 
-def ingestion_mapping() -> str:
+def ingestion_mapping(table: str = cloud.WINDOWS_TABLE) -> str:
     """JSON mapping: every column is read from the property with the same name."""
     # Column names are plain identifiers, so dot paths ($.Name) are safe, and the
     # mapping contains no single quotes (it sits inside a single-quoted KQL string).
-    mapping = [{"column": col, "Properties": {"Path": f"$.{col}"}} for col, _ in COLUMNS]
+    mapping = [{"column": col, "Properties": {"Path": f"$.{col}"}} for col, _ in cloud.columns(table)]
     return json.dumps(mapping, separators=(",", ":"))
 
 
-def ingest_command(name: str, container_path: str) -> str:
+def ingest_command(name: str, container_path: str, table: str = cloud.WINDOWS_TABLE) -> str:
     return (f".ingest into table ['{name}'] (@'{container_path}') "
-            f"with (format='json', ingestionMapping='{ingestion_mapping()}')")
+            f"with (format='json', ingestionMapping='{ingestion_mapping(table)}')")
 
 
-def ingest_inline_command(name: str, jsonl_text: str) -> str:
+def ingest_inline_command(name: str, jsonl_text: str, table: str = cloud.WINDOWS_TABLE) -> str:
     return (f".ingest inline into table ['{name}'] "
-            f"with (format='json', ingestionMapping='{ingestion_mapping()}') <|\n{jsonl_text}")
+            f"with (format='json', ingestionMapping='{ingestion_mapping(table)}') <|\n{jsonl_text}")
 
 
 def write_json_lines(fixture: Path, out_dir: Path) -> Path:
@@ -70,8 +80,10 @@ def _kql_datetime(value: datetime) -> str:
 
 
 def wrap_query(table: str, detection_query: str, run_time: datetime | None = None,
-               period: timedelta | None = None) -> str:
-    """Point the detection at a fixture table instead of LabWinEvent_CL, and count results.
+               period: timedelta | None = None, source_table: str = cloud.WINDOWS_TABLE) -> str:
+    """Point the detection at a fixture table instead of the real table, and count results.
+
+    `source_table` is the table the query reads (LabWinEvent_CL, AWSCloudTrail, SigninLogs).
 
     With `run_time` and `period`, behave like one scheduled run in Sentinel: the table only
     holds events from the rule's look-back window, and now() is that run's start time.
@@ -83,7 +95,7 @@ def wrap_query(table: str, detection_query: str, run_time: datetime | None = Non
         source += (f" | where TimeGenerated > {_kql_datetime(start)}"
                    f" and TimeGenerated <= {_kql_datetime(run_time)}")
         query = query.replace("now()", _kql_datetime(run_time))
-    return f"let LabWinEvent_CL = {source};\n{query}\n| count"
+    return f"let {source_table} = {source};\n{query}\n| count"
 
 
 class Emulator:
@@ -126,19 +138,20 @@ class Emulator:
         name = table_name(fixture)
         jsonl = write_json_lines(fixture, host_dir)
         self.mgmt(f".drop table ['{name}'] ifexists")
-        self.mgmt(create_table_command(name))
+        table = fixture_table(fixture)
+        self.mgmt(create_table_command(name, table))
         try:
             # Preferred: the engine reads the file from the shared folder.
-            self.mgmt(ingest_command(name, f"{container_dir.rstrip('/')}/{jsonl.name}"))
+            self.mgmt(ingest_command(name, f"{container_dir.rstrip('/')}/{jsonl.name}", table))
         except KustoError as file_error:
             # Fallback: send the rows in the command itself.
             try:
-                self.mgmt(ingest_inline_command(name, jsonl.read_text(encoding="utf-8")))
+                self.mgmt(ingest_inline_command(name, jsonl.read_text(encoding="utf-8"), table))
             except KustoError as inline_error:
                 raise KustoError(f"file ingest failed:\n{file_error}\n\ninline ingest failed:\n{inline_error}") from inline_error
         return name
 
     def count(self, table: str, detection_query: str, run_time: datetime | None = None,
-              period: timedelta | None = None) -> int:
-        rows = self.query(wrap_query(table, detection_query, run_time, period))
+              period: timedelta | None = None, source_table: str = cloud.WINDOWS_TABLE) -> int:
+        rows = self.query(wrap_query(table, detection_query, run_time, period, source_table))
         return int(rows[0][0])

@@ -9,19 +9,23 @@ from pathlib import Path
 
 import pytest
 
+from lab.kusto import fixture_table
+
 FIXTURES = Path(__file__).resolve().parent.parent / "fixtures"
 FILES = sorted(FIXTURES.glob("*/*.json"))
-FILES = [f for f in FILES if f.name != "schema.json"]
+FILES = [f for f in FILES if f.name != "schema.json" and f.parent.name != "tables"]
+WINDOWS_FILES = [f for f in FILES if fixture_table(f) == "LabWinEvent_CL"]
 
 
 @pytest.mark.parametrize("fixture", FILES, ids=lambda p: f"{p.parent.name}/{p.name}")
 def test_every_row_is_ingested(engine, load, fixture):
     table = load(fixture)
     expected = len(json.loads(fixture.read_text()))
-    assert engine.count(table, "LabWinEvent_CL") == expected
+    source = fixture_table(fixture)
+    assert engine.count(table, source, source_table=source) == expected
 
 
-@pytest.mark.parametrize("fixture", FILES, ids=lambda p: f"{p.parent.name}/{p.name}")
+@pytest.mark.parametrize("fixture", WINDOWS_FILES, ids=lambda p: f"{p.parent.name}/{p.name}")
 def test_types_and_dynamic_eventdata(engine, load, fixture):
     table = load(fixture)
     rows = json.loads(fixture.read_text())

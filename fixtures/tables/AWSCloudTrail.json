@@ -1,0 +1,20 @@
+{
+  "table": "AWSCloudTrail",
+  "note": "Subset of the Microsoft Sentinel AWSCloudTrail table, plus Dataset for provenance.",
+  "columns": [
+    {"name": "TimeGenerated", "type": "datetime"},
+    {"name": "EventName", "type": "string"},
+    {"name": "EventSource", "type": "string"},
+    {"name": "AWSRegion", "type": "string"},
+    {"name": "SourceIpAddress", "type": "string"},
+    {"name": "UserAgent", "type": "string"},
+    {"name": "UserIdentityType", "type": "string"},
+    {"name": "UserIdentityArn", "type": "string"},
+    {"name": "UserIdentityUserName", "type": "string"},
+    {"name": "RecipientAccountId", "type": "string"},
+    {"name": "ErrorCode", "type": "string"},
+    {"name": "ErrorMessage", "type": "string"},
+    {"name": "RequestParameters", "type": "string"},
+    {"name": "Dataset", "type": "string"}
+  ]
+}

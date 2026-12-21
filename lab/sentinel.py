@@ -71,11 +71,23 @@ def rule_from_detection(doc: dict) -> dict:
     }
 
 
-def build_rules() -> list[dict]:
+# Tables the lab's own workspace has. Detections on Sentinel's connector tables
+# (AWSCloudTrail, SigninLogs) are tested in CI but not deployed: the lab workspace has no
+# AWS or Entra connector, and Sentinel refuses a rule whose table does not exist.
+LAB_WORKSPACE_TABLES = {"LabWinEvent_CL"}
+
+
+def detection_table(doc: dict) -> str:
+    return (doc.get("data_sources") or [{}])[0].get("table", "LabWinEvent_CL")
+
+
+def build_rules(tables: set[str] = LAB_WORKSPACE_TABLES) -> list[dict]:
     rules = []
     for path in validate.find_detection_files():
         doc = validate.load_yaml(path)
         if doc.get("status") == "rejected" or not (doc.get("queries") or {}).get("sentinel"):
+            continue
+        if detection_table(doc) not in tables:
             continue
         rules.append(rule_from_detection(doc))
     return sorted(rules, key=lambda r: r["id"])

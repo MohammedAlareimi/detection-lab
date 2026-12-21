@@ -31,6 +31,7 @@ class Case:
     expect: dict
     frequency: timedelta = timedelta(hours=1)
     period: timedelta = timedelta(hours=1)
+    table: str = "LabWinEvent_CL"   # the table the query reads
 
     @property
     def scheduled(self) -> bool:
@@ -74,11 +75,12 @@ def collect(detections_dir: Path = validate.DETECTIONS_DIR, repo_root: Path = va
         sentinel = (doc.get("queries") or {}).get("sentinel")
         if not sentinel or doc.get("status") == "rejected":
             continue
+        table = (doc.get("data_sources") or [{}])[0].get("table", "LabWinEvent_CL")
         frequency = _duration(sentinel.get("frequency", "1h"))
         period = _duration(sentinel.get("period", "1h"))
         for t in doc.get("tests", []):
             cases.append(Case(path.parent.name, t["name"], t["kind"], repo_root / t["fixture"],
-                              sentinel["query"], t["expect"], frequency, period))
+                              sentinel["query"], t["expect"], frequency, period, table))
     return cases
 
 

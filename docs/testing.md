@@ -9,9 +9,9 @@ Every pull request runs two jobs in GitHub Actions.
 ## 2. Detection tests in the Kusto emulator (a few minutes)
 The [Kusto emulator](https://learn.microsoft.com/azure/data-explorer/kusto-emulator-overview) is Microsoft's free Docker image of the KQL engine. CI starts it, then:
 
-1. **Loads each fixture** (`fixtures/<technique>/attack.json`, `benign.json`) into its own table with the `LabWinEvent_CL` schema.
+1. **Loads each fixture** (`fixtures/<technique>/attack.json`, `benign.json`) into its own table, with the columns of the table it stands in for: `LabWinEvent_CL` for Windows, or Sentinel's `AWSCloudTrail` and `SigninLogs` for the cloud detections.
 2. **Checks the plumbing first** (`tests/test_kql_engine.py`): every row arrived, `EventID` is numeric, `TimeGenerated` is a datetime, and `EventData` can be queried as dynamic. If these fail, detection results can't be trusted.
-3. **Runs each detection** (`tests/test_detections_kql.py`): the detection's Sentinel query is pointed at the fixture table (`let LabWinEvent_CL = <fixture table>;`) and the results are counted.
+3. **Runs each detection** (`tests/test_detections_kql.py`): the detection's Sentinel query is pointed at the fixture table (`let <table the query reads> = <fixture table>;`) and the results are counted.
    - An `attack` test must return the expected number of results: an exact count where the fixture is fully understood (all eight detections use one), or a minimum.
    - A `benign` test must return exactly zero.
 
