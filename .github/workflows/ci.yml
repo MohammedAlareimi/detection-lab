@@ -17,6 +17,12 @@ jobs:
         run: python3 -m lab validate
       - name: Unit tests
         run: python3 -m pytest -q -rs
+      - name: Analytics rules match the detections
+        run: python3 -m lab rules check
+      - name: Bicep compiles
+        run: |
+          az bicep install
+          az bicep build --file infra/sentinel/main.bicep --stdout > /dev/null
 
   kql-tests:
     name: Detection tests in the Kusto emulator
