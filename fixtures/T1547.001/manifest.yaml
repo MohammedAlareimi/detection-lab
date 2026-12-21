@@ -1,0 +1,43 @@
+# How fixtures/T1547.001/*.json are built. Rebuild: python3 -m lab fixtures build T1547.001
+technique: T1547.001
+source:   # under datasets/splunk-attack-data
+  - T1547.001/atomic_red_team/windows-sysmon.log
+  - T1547.001/atomic_red_team/bootexecute-windows-sysmon.log
+  - T1003.001/atomic_red_team/windows-sysmon.log
+
+attack:
+  description: >
+    Sysmon Event ID 13 (registry value set) from the Atomic Red Team T1547.001 tests:
+    reg.exe adding a Run value for the current user, reg.exe adding a RunOnceEx
+    dependency DLL, PowerShell adding a RunOnce value that downloads and runs a script,
+    and 20 writes to the Session Manager BootExecute value (programs that run before
+    Windows has even started its services) by reg.exe and PowerShell.
+  rules:
+    - {EventID: 13, TargetObject|contains: ['\CurrentVersion\Run\', '\CurrentVersion\RunOnce\', '\CurrentVersion\RunOnceEx\']}
+    - {EventID: 13, TargetObject|endswith: '\Session Manager\BootExecute'}
+
+benign:
+  description: >
+    Other registry writes on the same hosts: performance counter registration, WMI
+    provider updates, network profiles, a driver service, and a Group Policy extension
+    written under the Winlogon key. The Winlogon one matters: a rule that matched
+    "Winlogon" anywhere in the path would fire on it. The public data has no
+    legitimate software adding a Run value, so that case is not tested here; the
+    write-up covers it.
+  groups:
+    - name: Registry values set and keys created or deleted, outside the autostart locations.
+      rules:
+        - {EventID: [12, 13, 14]}
+      unless:
+        - {TargetObject|contains: ['\CurrentVersion\Run', '\Session Manager\BootExecute']}
+
+exclude:
+  description: >
+    The Atomic cleanup step deleting the Run, RunOnce and RunOnceEx values it created
+    (Event ID 12). Removing persistence is not an attack, and it is not normal
+    activity either. Also ProcDump recording that its licence was accepted: it
+    comes from the LSASS attack data used here as background, so it can't be called
+    normal.
+  rules:
+    - {EventID: 12, TargetObject|contains: '\CurrentVersion\Run'}
+    - {TargetObject|contains: '\Sysinternals\ProcDump\'}

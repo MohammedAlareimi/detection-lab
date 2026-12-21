@@ -1,0 +1,59 @@
+title: Autostart Registry Value Set by a Script Host or Pointing at a Script Host or Writable Folder
+id: 023c6a96-6ee6-47df-b3b1-5d57c37681a1
+status: experimental
+description: >
+  Detects values set under the Run family of keys when written by a script host or
+  reg.exe, or when the value points at a script host, a URL or a user-writable folder,
+  and any change to Winlogon Shell, Winlogon Userinit or Session Manager BootExecute.
+references:
+  - https://attack.mitre.org/techniques/T1547/001/
+author: Mohammed Alareimi
+date: 2026-12-21
+tags:
+  - attack.persistence
+  - attack.privilege-escalation
+  - attack.t1547.001
+logsource:
+  category: registry_set
+  product: windows
+detection:
+  run_key:
+    TargetObject|re: '(?i)\\CurrentVersion\\(Run|RunOnce|RunOnceEx|RunServices|RunServicesOnce|Policies\\Explorer\\Run)\\'
+  critical_key:
+    TargetObject|endswith:
+      - '\Winlogon\Shell'
+      - '\Winlogon\Userinit'
+      - '\Session Manager\BootExecute'
+  script_writer:
+    Image|endswith:
+      - '\reg.exe'
+      - '\powershell.exe'
+      - '\pwsh.exe'
+      - '\cmd.exe'
+      - '\wscript.exe'
+      - '\cscript.exe'
+      - '\mshta.exe'
+      - '\rundll32.exe'
+      - '\regsvr32.exe'
+  suspicious_value:
+    Details|contains:
+      - 'powershell'
+      - 'pwsh'
+      - 'cmd.exe'
+      - 'wscript'
+      - 'cscript'
+      - 'mshta'
+      - 'rundll32'
+      - 'regsvr32'
+      - 'http://'
+      - 'https://'
+      - '\Temp\'
+      - '\AppData\'
+      - '\Downloads\'
+      - '\Users\Public\'
+      - '\ProgramData\'
+  condition: critical_key or (run_key and (script_writer or suspicious_value))
+falsepositives:
+  - Deployment scripts adding startup entries with reg.exe or PowerShell
+  - Per-user applications installed in AppData
+level: medium
