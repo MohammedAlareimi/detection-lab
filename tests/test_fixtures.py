@@ -36,3 +36,16 @@ def test_benign_fixtures_contain_no_attack_tooling(path):
     for row in json.loads(path.read_text()):
         for field in ("Image", "SourceImage", "TargetImage", "CommandLine"):
             assert not any(a in row[field].lower() for a in ATTACK_PATHS), row[field]
+
+
+def test_every_fixture_source_has_a_checksum():
+    """fetch_datasets.py can only verify files listed in fixtures/sources.sha256."""
+    import importlib.util
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parent.parent
+    spec = importlib.util.spec_from_file_location("fetch_datasets", root / "scripts" / "fetch_datasets.py")
+    fetch = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(fetch)
+    missing = [s for s in fetch.sources() if s not in fetch.expected_checksums()]
+    assert not missing, f"no checksum for: {missing}"
