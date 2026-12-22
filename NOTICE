@@ -1,0 +1,14 @@
+detection-lab
+Copyright (c) 2026 Mohammed Alareimi. Code and documentation are under the MIT License (see LICENSE).
+
+Third-party data
+----------------
+The files under fixtures/ (attack.json and benign.json in each folder) are small extracts
+of Splunk Attack Data, https://github.com/splunk/attack_data, published by the Splunk
+Threat Research Team under the Apache License 2.0
+(https://www.apache.org/licenses/LICENSE-2.0). They have been converted to JSON rows
+(Windows events from XML; cloud records to Microsoft Sentinel column names) and trimmed
+to what each test needs. Each fixture folder's manifest.yaml names the exact source files
+and how rows were selected, and fixtures/sources.sha256 identifies the source versions.
+
+The raw datasets themselves are not included; scripts/fetch_datasets.py downloads them.

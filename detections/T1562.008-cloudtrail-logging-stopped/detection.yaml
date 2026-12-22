@@ -1,0 +1,85 @@
+id: DL-0009
+name: AWS CloudTrail logging stopped or a trail deleted
+status: experimental
+description: >
+  CloudTrail is the audit log of an AWS account: every API call, who made it and from
+  where. Attackers who get into an account often turn it off first, so nothing they do
+  next is recorded. This rule alerts on the two API calls that switch a trail off
+  outright, StopLogging and DeleteTrail, whether they succeed or are refused. A refused
+  attempt still matters: it means someone with access tried to blind the account.
+  Setting a trail up, starting it and changing its settings do not alert; the test data
+  includes an UpdateTrail call that widens logging, the same API an attacker would use
+  to narrow it, to prove the rule tells them apart.
+author: Mohammed Alareimi
+created: 2026-12-21
+modified: 2026-12-21
+attack:
+  tactics: [DefenseEvasion]
+  techniques: [T1562.008]
+severity: High
+data_sources:
+  - table: AWSCloudTrail
+    events: CloudTrail management events from cloudtrail.amazonaws.com (StopLogging, DeleteTrail)
+queries:
+  sentinel:
+    query: |
+      // StopLogging pauses a trail; DeleteTrail removes it. Either one stops the audit record.
+      AWSCloudTrail
+      | where EventSource == "cloudtrail.amazonaws.com"
+      | where EventName in ("StopLogging", "DeleteTrail")
+      | extend Trail = tostring(parse_json(RequestParameters).name),
+          Outcome = iff(isempty(ErrorCode), "succeeded", strcat("refused: ", ErrorCode))
+      | project TimeGenerated, EventName, Trail, Outcome, UserIdentityArn, UserIdentityType,
+          SourceIpAddress, UserAgent, AWSRegion, RecipientAccountId
+    frequency: 1h
+    period: 1h
+    trigger: {operator: gt, threshold: 0}
+    entities:
+      - {type: Account, column: UserIdentityArn}
+      - {type: IP, column: SourceIpAddress}
+  splunk: null
+  elastic: null
+tests:
+  - name: Catches the trail stopped by Stratus Red Team and the three trails deleted
+    kind: attack
+    fixture: fixtures/T1562.008/attack.json
+    expect: {count: 4}
+  - name: Silent on creating, starting and widening a trail
+    kind: benign
+    fixture: fixtures/T1562.008/benign.json
+    expect: {count: 0}
+false_positives:
+  - >
+    Infrastructure as code (Terraform, CloudFormation) deleting a trail it manages
+    during a planned teardown or rebuild. Allow the deployment role by its ARN once
+    confirmed, rather than excluding the API call.
+  - >
+    An organisation trail replacing account-level trails: removing the old ones is
+    expected during that change, and should have a change record.
+blind_spots:
+  - >
+    Weakening rather than stopping. UpdateTrail can turn off multi-region or global
+    service events, and PutEventSelectors can stop management events being recorded.
+    The trail keeps "logging" but misses what matters. These need a rule that reads the
+    request parameters; the public data has no example of a weakening change to test it.
+  - >
+    Destroying the logs instead of the trail: deleting or emptying the S3 bucket the
+    trail writes to, changing its lifecycle rules, or revoking CloudTrail's write
+    permission on it. The test data includes a log bucket being deleted, deliberately
+    left out of both fixtures because this rule only watches the trail API.
+  - >
+    If an attacker stops the only trail, later activity is not recorded at all. This
+    rule fires on the stop itself, so the alert still arrives, but there is nothing after
+    it to investigate. An organisation trail the account cannot change is the real fix.
+  - >
+    Sentinel only sees CloudTrail if the AWS connector is set up for the account and
+    region. A trail stopped in a region or account outside the connector is invisible.
+references:
+  - https://attack.mitre.org/techniques/T1562/008/
+  - https://docs.aws.amazon.com/awscloudtrail/latest/APIReference/API_StopLogging.html
+  - https://docs.aws.amazon.com/awscloudtrail/latest/APIReference/API_DeleteTrail.html
+  - https://stratus-red-team.cloud/attack-techniques/AWS/aws.defense-evasion.cloudtrail-stop/
+  - https://github.com/redcanaryco/atomic-red-team/blob/master/atomics/T1562.008/T1562.008.md
+changelog:
+  - date: 2026-12-21
+    change: Created. 4 of 4 attack events, 0 alerts on trail set-up and a widening update.

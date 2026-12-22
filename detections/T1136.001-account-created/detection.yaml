@@ -27,6 +27,10 @@ data_sources:
 queries:
   sentinel:
     query: |
+      // Sentinel runs this every hour over the last three hours. Each run reports only the
+      // accounts whose outcome was decided in the hour ending ten minutes before the run,
+      // so every account is reported exactly once and late-arriving events still count.
+      let RunTime = now();
       // Privileged groups worth watching. Names are matched case-insensitively.
       let PrivilegedGroups = dynamic(["Administrators", "Domain Admins", "Enterprise Admins",
           "Schema Admins", "Account Operators", "Backup Operators", "Server Operators",
@@ -47,16 +51,21 @@ queries:
           | project AddedTime = TimeGenerated, Group, MemberSid;
       Created
       | join kind=leftouter AddedToPrivilegedGroup on $left.NewAccountSid == $right.MemberSid
-      | summarize Groups = make_set_if(Group, AddedTime between (CreatedTime .. (CreatedTime + 1h)))
+      | summarize Groups = make_set_if(Group, AddedTime between (CreatedTime .. (CreatedTime + 1h))),
+          FirstAdded = minif(AddedTime, AddedTime between (CreatedTime .. (CreatedTime + 1h)))
           by CreatedTime, Computer, NewAccount, NewAccountDomain, CreatedBy, LocalAccount
       | extend MadePrivileged = array_length(Groups) > 0
       | where LocalAccount or MadePrivileged
+      // A local account is decided when it is created; a domain account when it is first
+      // added to a privileged group.
+      | extend DecidedAt = iff(LocalAccount, CreatedTime, FirstAdded)
+      | where DecidedAt > RunTime - 70m and DecidedAt <= RunTime - 10m
       | extend Reason = strcat(
           iff(LocalAccount, "local account created; ", ""),
           iff(MadePrivileged, strcat("added to ", strcat_array(Groups, ", "), " within an hour; "), ""))
       | project TimeGenerated = CreatedTime, Computer, NewAccount, NewAccountDomain, CreatedBy, Reason
     frequency: 1h
-    period: 2h
+    period: 3h
     trigger: {operator: gt, threshold: 0}
     entities:
       - {type: Host, column: Computer}
@@ -105,3 +114,11 @@ references:
 changelog:
   - date: 2026-12-21
     change: Created. 3 of 3 attack account creations, 0 alerts on domain set-up and domain join.
+  - date: 2026-12-21
+    change: >
+      Report each account exactly once. The rule had looked back two hours while running
+      every hour, so every account was checked by two runs and could raise two incidents.
+      Each run now owns the hour ending ten minutes before it starts, which also leaves
+      room for the seven-minute ingestion delay seen in the live run. Look-back is three
+      hours so the full hour after an account is created is always visible. CI now replays
+      Sentinel's hourly schedule over the fixtures to prove one alert per account.

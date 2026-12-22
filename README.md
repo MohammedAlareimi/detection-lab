@@ -1,14 +1,14 @@
 # detection-lab
 
-SIEM engineering, done the way a production team would do it. This lab has eight MITRE ATT&CK detections written as code. Every pull request tests each one against public attack data and normal activity. Bicep deploys them to Microsoft Sentinel, where they have fired on replayed attacks, and a SOAR playbook triages every incident they raise.
+SIEM engineering, done the way a production team would do it. This lab has ten MITRE ATT&CK detections written as code, across Windows endpoints, AWS and Entra ID. Every pull request tests each one against public attack data and normal activity. Bicep deploys them to Microsoft Sentinel, where the Windows rules have fired on replayed attacks, and a SOAR playbook triages every incident they raise.
 
 **Status:** Phase 1 (Microsoft Sentinel) is working end to end. Splunk and Elastic versions of the same detections come next.
 
 | | |
 |---|---|
-| Detections | 8, covering credential access, execution, persistence, privilege escalation and lateral movement ([coverage](docs/techniques.md)) |
+| Detections | 10: eight on Windows logs, one on AWS CloudTrail, one on Entra ID sign-ins, covering credential access, execution, persistence, privilege escalation, lateral movement and defence evasion ([coverage](docs/techniques.md)) |
 | Tests | Every detection is checked for exact attack counts and zero hits on normal activity, in Microsoft's KQL engine, on every pull request |
-| Live in Sentinel | 8 of 8 rules raised incidents on replayed attack data ([evidence](docs/evidence/README.md)) |
+| Live in Sentinel | All 8 Windows rules raised incidents on replayed attack data ([evidence](docs/evidence/README.md)). The two cloud rules are written for Sentinel's own AWS and Entra tables and tested in CI |
 | Automation | A Logic App comments on, tags and prioritises every incident within about 15 seconds ([playbook](infra/sentinel/playbooks/README.md)) |
 | Cost | £0 so far. The workspace has a daily cap and the subscription has a budget alert |
 
@@ -46,12 +46,15 @@ Each detection is written once. Its `detection.yaml` holds the query, schedule, 
 | [DL-0006](detections/T1136.001-account-created/) | T1136.001, T1136.002 Create Account | Local account created, or a new account made privileged within an hour | 3 / 3 | 0 / 3 |
 | [DL-0007](detections/T1021.002-admin-share-remote-exec/) | T1021.002 SMB Admin Shares | PsExec and Impacket remote execution over ADMIN$ and C$ | 20 / 20 | 0 / 37 |
 | [DL-0008](detections/T1098-account-manipulation/) | T1098 Account Manipulation | Privileged group addition, DSRM backdoor, SPN added to a user | 7 / 7 | 0 / 43 |
+| [DL-0009](detections/T1562.008-cloudtrail-logging-stopped/) | T1562.008 Disable Cloud Logs | AWS CloudTrail trail stopped or deleted, allowed or refused | 4 / 4 | 0 / 5 |
+| [DL-0010](detections/T1110.003-entra-password-spray/) | T1110.003 Password Spraying | Entra ID spray from one address, or one tool spread across many addresses | 2 / 2 sprays | 0 / 45 |
 
 Every detection has a write-up in the [Alerting and Detection Strategy](https://github.com/palantir/alerting-detection-strategy-framework) format: the goal, the technical context, blind spots, false positives, how it was validated and how to respond. There is also a Sigma version for portability.
 
 ## What makes it more than a rule list
 
 - **Detections are tested like code.** CI starts Microsoft's Kusto emulator, loads the fixtures and runs every query. A change that drops a single attack event or flags a single normal one fails the build. See [docs/testing.md](docs/testing.md).
+- **Scheduling is tested, not assumed.** Rules that look back further than they run (DL-0006, DL-0010) report each event in exactly one run, with a ten-minute allowance for late data. CI replays Sentinel's hourly schedule over the fixtures and checks the total, so a rule that would alert twice fails the build.
 - **The test data is reproducible.** Fixtures are cut from public datasets by a checked-in manifest, and `scripts/fetch_datasets.py` verifies each source against a SHA-256 checksum. Rebuilding from a fresh download gives byte-identical files.
 - **The infrastructure is code.** One Bicep template creates the custom table, the ingestion endpoint and collection rule, the analytics rules, the playbook, its permissions and the automation rule. Every role is scoped as narrowly as Azure allows: the sender role to the one collection rule, the playbook role to the one workspace.
 - **It was run in the real product, which changed things.** Running live showed events arriving about seven minutes late, so the password spray rule was rescheduled. It also showed that redeploying a rule makes Sentinel run it at once, so playbook deployments now leave the rules alone. Both are written up in the [evidence](docs/evidence/README.md).
@@ -62,7 +65,7 @@ Every detection has a write-up in the [Alerting and Detection Strategy](https://
 - **Lab data, not an estate.** The fixtures come from public attack simulations (Splunk's attack_data, built with Atomic Red Team and similar tools). Passing tests show the logic works on that data. They do not prove it catches every variant, or stays quiet on every real network.
 - **Some normal samples are small.** DL-0006 has 3 normal events and DL-0003 has 13. Those zero false positive results are weaker evidence than DL-0001's 225, and more normal data from a real estate would be needed to trust them in production.
 - **Replayed timestamps.** Azure only accepts recent events, so the replay moves timestamps to just before now. That proves the rules run and raise incidents in Sentinel, but exact alert counts are checked in CI on the original timestamps, not in the live run.
-- **Windows only, so far.** Identity, cloud and Linux techniques are not covered yet.
+- **Cloud rules are tested, not live.** DL-0009 and DL-0010 read Sentinel's `AWSCloudTrail` and `SigninLogs` tables. The lab workspace has no AWS or Entra connector, so they run in CI against fixtures with those tables' columns, not in the live workspace. Linux is not covered yet.
 
 ## Run it yourself
 
@@ -89,10 +92,12 @@ To deploy to your own Sentinel workspace, see [infra/sentinel/README.md](infra/s
 ## Roadmap
 
 1. **Sentinel** (done): detections, CI tests, live deployment, SOAR playbook. Still to come: a health workbook and deployment from GitHub Actions.
-2. **Splunk:** the same eight detections in SPL, tested against the same fixtures.
-3. **Elastic:** the same eight detections in ES|QL.
+2. **Splunk:** the same detections in SPL, tested against the same fixtures.
+3. **Elastic:** the same detections in ES|QL.
 
 ## Ground rules
 
 - Public datasets only. Nothing from any employer, ever.
 - Every claim in this README links to a test, a pull request or evidence.
+
+Code and documentation are under the [MIT License](LICENSE). The test fixtures are extracts of [Splunk Attack Data](https://github.com/splunk/attack_data) (Apache 2.0); see [NOTICE](NOTICE).

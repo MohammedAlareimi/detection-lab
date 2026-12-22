@@ -1,0 +1,115 @@
+id: DL-0010
+name: Entra ID password spray, many accounts failing from one address or from one tool across many addresses
+status: experimental
+description: >
+  A password spray against Entra ID (Azure AD) tries a common password against many
+  cloud accounts. Spray tools come in two shapes, and this rule looks for both. The
+  simple one sends every attempt from one IP address: ten or more different accounts
+  failing with a bad password from the same address in an hour. The careful one spreads
+  attempts across many addresses, often proxies, so no single address stands out; it
+  still uses one application and one client string throughout. The rule catches that
+  as ten or more accounts failing from five or more addresses with the same application
+  and user agent in an hour. Many failures against one account (brute force, not
+  spraying) do not alert.
+author: Mohammed Alareimi
+created: 2026-12-21
+modified: 2026-12-21
+attack:
+  tactics: [CredentialAccess]
+  techniques: [T1110.003]
+severity: Medium
+data_sources:
+  - table: SigninLogs
+    events: Entra ID interactive sign-ins with ResultType 50126 (invalid username or password), 50053 (account locked) or 50055 (password expired)
+queries:
+  sentinel:
+    query: |
+      // Sentinel runs this every hour over the last three hours. Sign-ins are counted in
+      // whole clock hours, and each run reports only the hour that ended between 70 and
+      // 10 minutes before it started: every hour is judged once, after late sign-ins arrive.
+      let RunTime = now();
+      // Results a spray produces: wrong password, account locked by the spray, expired password.
+      let SprayResults = dynamic(["50126", "50053", "50055"]);
+      let Failures = SigninLogs
+          | where ResultType in (SprayResults)
+          | extend Account = tolower(UserPrincipalName), Window = bin(TimeGenerated, 1h);
+      // Shape 1: one address trying many accounts.
+      let FromOneAddress = Failures
+          | summarize Accounts = dcount(Account), Addresses = dcount(IPAddress), Attempts = count(),
+              SampleAccounts = make_set(Account, 10), SampleAddresses = make_set(IPAddress, 10),
+              Apps = make_set(AppDisplayName, 5), FirstSeen = min(TimeGenerated), LastSeen = max(TimeGenerated)
+              by IPAddress, Window
+          | where Accounts >= 10
+          | extend Shape = "many accounts from one address";
+      // Shape 2: one tool (same application and client) spread across many addresses.
+      let AcrossAddresses = Failures
+          | summarize Accounts = dcount(Account), Addresses = dcount(IPAddress), Attempts = count(),
+              SampleAccounts = make_set(Account, 10), SampleAddresses = make_set(IPAddress, 10),
+              Apps = make_set(AppDisplayName, 5), FirstSeen = min(TimeGenerated), LastSeen = max(TimeGenerated)
+              by AppDisplayName, UserAgent, Window
+          | where Accounts >= 10 and Addresses >= 5
+          | extend Shape = "many accounts from many addresses, one application and client";
+      union FromOneAddress, AcrossAddresses
+      | where Window + 1h > RunTime - 70m and Window + 1h <= RunTime - 10m
+      | extend TimeGenerated = LastSeen, Address = tostring(SampleAddresses[0])
+      | project TimeGenerated, Shape, Accounts, Addresses, Attempts, SampleAccounts, SampleAddresses,
+          Apps, FirstSeen, LastSeen, Address
+    frequency: 1h
+    period: 3h
+    trigger: {operator: gt, threshold: 0}
+    entities:
+      - {type: IP, column: Address}
+  splunk: null
+  elastic: null
+tests:
+  - name: One alert for the single-address spray and one for the spray spread across 30 addresses
+    kind: attack
+    fixture: fixtures/T1110.003-entra/attack.json
+    expect: {count: 2}
+  - name: Silent on brute force against one account and on one user's normal sign-ins
+    kind: benign
+    fixture: fixtures/T1110.003-entra/benign.json
+    expect: {count: 0}
+false_positives:
+  - >
+    A shared egress address (a corporate proxy, a VPN concentrator, a university
+    network) where ten users mistype their passwords in an hour, typically just after a
+    password change policy. Shape 1 fires on that; check whether the accounts' failures
+    are spread through the hour like real people or packed into a few minutes like a tool.
+  - >
+    A misconfigured application or service using stale credentials for many accounts.
+  - >
+    Authorised penetration tests and phishing simulations.
+blind_spots:
+  - >
+    A spray that changes user agent or application between attempts breaks shape 2's
+    grouping. Grouping by result code and time alone would catch it, at the cost of
+    more noise on large tenants.
+  - >
+    A slow spray (a few accounts an hour over days) never reaches ten in one hour. A
+    daily copy with a higher threshold covers it.
+  - >
+    Counting is per clock hour, so a spray that straddles an hour boundary can be split
+    into two halves below the threshold. The test sprays each fell inside one hour.
+  - >
+    Attempts Entra blocks before checking the password (Smart Lockout, blocked legacy
+    authentication, Conditional Access) produce other result codes and are not counted.
+    That is usually good, since they did not get a password guess, but it means a spray
+    hitting mostly blocked accounts may not reach the threshold.
+  - >
+    Non-interactive and service principal sign-ins are in other tables
+    (AADNonInteractiveUserSignInLogs, AADServicePrincipalSignInLogs) and are not read.
+  - >
+    The public data has no everyday tenant sign-in noise, so the thresholds (ten
+    accounts; five addresses) come from common practice, not from tuning.
+references:
+  - https://attack.mitre.org/techniques/T1110/003/
+  - https://learn.microsoft.com/en-us/entra/identity-platform/reference-error-codes
+  - https://learn.microsoft.com/en-us/azure/azure-monitor/reference/tables/signinlogs
+  - https://learn.microsoft.com/en-us/entra/identity/authentication/howto-password-smart-lockout
+changelog:
+  - date: 2026-12-21
+    change: >
+      Created. 2 of 2 sprays alerted (62 failed sign-ins, one from a single address and
+      one across 30 addresses), 0 alerts on brute force against one account and on normal
+      sign-ins.

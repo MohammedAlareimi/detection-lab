@@ -1,0 +1,28 @@
+# How fixtures/T1562.008/*.json are built. Rebuild: python3 -m lab fixtures build T1562.008
+technique: T1562.008
+table: AWSCloudTrail   # rows shaped like Sentinel's AWSCloudTrail table (see lab/cloud.py)
+source:   # under datasets/splunk-attack-data
+  - T1562.008/stop_delete_cloudtrail/aws_cloudtrail_events.json
+  - T1562.008/update_cloudtrail/aws_cloudtrail_events.json
+
+attack:
+  description: >
+    CloudTrail records of trails being switched off or deleted: Stratus Red Team
+    stopping a trail's logging, Atomic Red Team deleting a trail twice, and a trail
+    deleted at the end of the update simulation.
+  rules:
+    - {EventName: [StopLogging, DeleteTrail]}
+
+benign:
+  description: >
+    The same simulation setting a trail up: creating the log bucket and its policy,
+    creating the trail, starting logging, and an UpdateTrail call that makes logging
+    wider (multi-region, global service events). The last one matters: it is the API
+    an attacker would use to weaken a trail, used here to strengthen it, so the rule
+    must not alert on UpdateTrail alone. The deletion of the log bucket is left out of
+    both files: it does destroy logs, but this rule watches the trail API only, and the
+    write-up lists it as a blind spot.
+  groups:
+    - name: Trail set-up and a strengthening update.
+      rules:
+        - {EventName: [CreateBucket, PutBucketPolicy, CreateTrail, StartLogging, UpdateTrail]}

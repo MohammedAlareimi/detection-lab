@@ -36,7 +36,7 @@ The machine being attacked doesn't change, so that is what the rule counts on. T
 ## Blind spots and assumptions
 - **Slow sprays.** An attacker who tries five accounts every ten minutes never reaches ten in a window. A second copy of this rule over 24 hours with a higher threshold catches the slow version.
 - **Spreading the spray.** A few accounts against each of many machines stays under the threshold everywhere. Counting accounts per source IP across the whole estate is the complement, when the source address is visible.
-- **Cloud identity.** Sprays against Entra ID, Okta or Microsoft 365 never touch Windows logs. The same idea applies to cloud sign-in logs, as a separate rule.
+- **Cloud identity.** Sprays against Entra ID, Okta or Microsoft 365 never touch Windows logs. [DL-0010](../T1110.003-entra-password-spray/) covers Entra ID sign-ins.
 - **Window edges.** The ten-minute buckets are fixed, so a spray that straddles two buckets is split into two halves. The test sprays were short enough not to.
 - **Alert delay.** Running hourly means a spray can take up to an hour (plus ingestion time) to alert. Running every 10 minutes over the last 20 would be faster but can alert twice on the same spray; for a medium-severity rule the hourly schedule is the better trade.
 - **Threshold not tuned against real noise.** See Validation.

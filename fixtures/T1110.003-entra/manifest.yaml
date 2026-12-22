@@ -1,0 +1,29 @@
+# How fixtures/T1110.003-entra/*.json are built. Rebuild: python3 -m lab fixtures build T1110.003-entra
+technique: T1110.003
+table: SigninLogs   # rows shaped like Sentinel's SigninLogs table (see lab/cloud.py)
+source:   # under datasets/splunk-attack-data
+  - T1110.003/password_spraying_azuread/azuread_signin.log
+  - T1110.003/azure_ad_distributed_spray/azure_ad_distributed_spray.log
+  - T1110.001/azure_ad_high_number_of_failed_authentications_for_user/azuread.log
+  - T1110.001/azure_ad_successful_authentication_from_different_ips/azuread.log
+
+attack:
+  description: >
+    Two Entra ID password sprays: 31 accounts tried from one IP address in about two
+    minutes, and 31 accounts tried from 30 different IP addresses over half an hour,
+    the way spray tools spread attempts across proxies to stay under per-IP limits.
+  rules:
+    - {Dataset|contains: [password_spraying_azuread, azure_ad_distributed_spray]}
+
+benign:
+  description: >
+    Sign-ins that are not a spray. Thirty failed passwords against a single account
+    from one IP address (brute force on one user, a different technique the rule must
+    not confuse with spraying), and an ordinary run of sign-ins for one user from two
+    addresses: successes, MFA prompts and "keep me signed in" interruptions. Public
+    data has no tenant-wide everyday sign-in noise, so this proves the rule separates
+    spraying from these patterns, not that its threshold suits a real tenant.
+  groups:
+    - name: Brute force on one account, and normal sign-ins for one user.
+      rules:
+        - {Dataset|contains: [azure_ad_high_number_of_failed_authentications_for_user, azure_ad_successful_authentication_from_different_ips]}
