@@ -6,7 +6,7 @@ SIEM engineering, done the way a production team would do it. This lab has ten M
 
 | | |
 |---|---|
-| Detections | 10: eight on Windows logs, one on AWS CloudTrail, one on Entra ID sign-ins, covering credential access, execution, persistence, privilege escalation, lateral movement and defence impairment ([coverage](docs/techniques.md)) |
+| Detections | 10: eight on Windows logs, one on AWS CloudTrail, one on Entra ID sign-ins, covering credential access, execution, persistence, privilege escalation, lateral movement and defence impairment ([coverage](docs/techniques.md), [ATT&CK Navigator layer](docs/coverage/attack-layer.json)) |
 | Tests | Every detection is checked for exact attack counts and zero hits on normal activity, in Microsoft's KQL engine, on every pull request |
 | Live in Sentinel | All 8 Windows rules raised incidents on replayed attack data in a live workspace, now taken down ([evidence](docs/evidence/README.md)). The two cloud rules are written for Sentinel's own AWS and Entra tables and tested in CI |
 | Automation | A Logic App comments on, tags and prioritises every incident within about 15 seconds ([playbook](infra/sentinel/playbooks/README.md)) |

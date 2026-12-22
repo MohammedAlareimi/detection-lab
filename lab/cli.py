@@ -5,7 +5,7 @@ from __future__ import annotations
 import argparse
 from pathlib import Path
 
-from lab import fixtures, ingest, parse, sentinel, validate
+from lab import fixtures, ingest, navigator, parse, sentinel, validate
 
 
 def cmd_validate(args: argparse.Namespace) -> int:
@@ -47,11 +47,17 @@ def cmd_fixtures(args: argparse.Namespace) -> int:
 
 def cmd_rules(args: argparse.Namespace) -> int:
     if args.action == "check":
-        ok = sentinel.is_up_to_date()
-        print("rules and triage notes are up to date" if ok else "rules or triage notes are out of date: run python -m lab rules build")
+        ok = sentinel.is_up_to_date() and navigator.is_up_to_date()
+        print(
+            "rules, triage notes and ATT&CK layer are up to date"
+            if ok
+            else "rules, triage notes or ATT&CK layer are out of date: run python -m lab rules build"
+        )
         return 0 if ok else 1
     n = sentinel.write()
     print(f"wrote {n} rule(s) to {sentinel.OUTPUT.relative_to(validate.REPO_ROOT)}")
+    t = navigator.write()
+    print(f"wrote {t} technique(s) to {navigator.OUTPUT.relative_to(validate.REPO_ROOT)}")
     return 0
 
 
@@ -83,7 +89,7 @@ def main(argv: list[str] | None = None) -> int:
     p_fix.add_argument("techniques", nargs="*", help="e.g. T1003.001 (default: all)")
     p_fix.set_defaults(func=cmd_fixtures)
 
-    p_rules = sub.add_parser("rules", help="build or check the generated Sentinel rules and playbook triage notes")
+    p_rules = sub.add_parser("rules", help="build or check the generated Sentinel rules, playbook triage notes and ATT&CK Navigator layer")
     p_rules.add_argument("action", choices=["build", "check"])
     p_rules.set_defaults(func=cmd_rules)
 

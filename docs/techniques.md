@@ -17,3 +17,8 @@ Ten detections, each tested against public attack data and normal activity on ev
 
 Every detection's README explains the logic in plain English, what it misses, and where the honest limits of its test data are.
 
+## ATT&CK Navigator layer
+
+[`coverage/attack-layer.json`](coverage/attack-layer.json) is the same coverage as a layer for the [MITRE ATT&CK Navigator](https://mitre-attack.github.io/attack-navigator/). To view it, open the Navigator, choose **Open Existing Layer**, then **Upload from local** and pick the file. Each covered technique is highlighted, its score is the number of detections that cover it (T1110.003 has two: one for Windows, one for Entra ID), and its comment and links name those detections.
+
+The layer is generated from each `detection.yaml` by `python -m lab rules build`, and CI fails if it is out of date, so the map always matches the detections in the repo.
