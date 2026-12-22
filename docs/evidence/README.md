@@ -36,6 +36,11 @@ The query shows only the first line of each comment; the full comment has the nu
 
 The same run showed that redeploying a scheduled rule makes Sentinel run it at once. The playbook launcher redeployed the rules, so it raised a duplicate batch of incidents for events still inside the look-back window. Playbook deployments now leave the rules untouched (`deployRules=false`).
 
+## 21 December 2026: a duplicate alert, predicted and then seen
+DL-0006 looked back two hours but ran every hour, so the review on 21 December predicted it would check the same account creations twice. At 23:05 its next scheduled run did exactly that: incident 59 repeated an account already reported in incident 38, from events replayed at 21:06. No other rule raised anything, because their look-back matches their schedule.
+
+The fix ([PR #38](https://github.com/MohammedAlareimi/detection-lab/pull/38)) gives each run its own hour to report on, ending ten minutes before the run starts, and CI now replays Sentinel's hourly schedule to prove each account is reported once. The [DL-0006 write-up](../../detections/T1136.001-account-created/README.md) explains the design.
+
 ## What this does and does not prove
 - **Proves:** the Bicep deploys cleanly, the custom table and ingestion pipeline work end to end, each rule's KQL runs in Sentinel itself (not only in the emulator), entity mapping and ATT&CK mapping are accepted, and each rule raises an incident on attack data.
 - **Does not prove:** exact alert counts. Replayed timestamps are packed close together (see [`lab/ingest.py`](../../lab/ingest.py)), so rules that count per time window can merge separate attacks into one alert. Exact counts are checked in CI against the original timestamps.

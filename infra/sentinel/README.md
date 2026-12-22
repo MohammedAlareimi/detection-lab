@@ -36,4 +36,4 @@ az deployment group create  -g <resource-group> -f infra/sentinel/main.bicep -p 
 ```
 
 ## Cost
-The endpoint, collection rule, table definition and analytics rules cost nothing on their own. Ingestion is billed per GB; all eight attack samples together come to about 0.9 MB. The workspace has a 0.1 GB daily cap. The playbook runs on the Logic Apps Consumption plan, whose monthly free allowance covers the lab's use.
+The endpoint, collection rule, table definition and analytics rules cost nothing on their own. Ingestion is billed per GB; the eight Windows attack samples together come to about 0.9 MB. The workspace has a 0.1 GB daily cap. The playbook runs on the Logic Apps Consumption plan, whose monthly free allowance covers the lab's use.
