@@ -1,6 +1,6 @@
 # Coverage
 
-Ten detections, each tested against public attack data and normal activity on every pull request. Eight read Windows logs and run live in the lab's Sentinel workspace; two read cloud logs (AWS CloudTrail, Entra ID sign-ins) and are tested in CI against Sentinel's own table shapes.
+Ten detections, each tested against public attack data and normal activity on every pull request. Eight read Windows logs and raised incidents in a live Sentinel workspace in December 2026 (since taken down, see the [evidence](evidence/README.md)); two read cloud logs (AWS CloudTrail, Entra ID sign-ins) and are tested in CI against Sentinel's own table shapes. Technique IDs follow ATT&CK Enterprise v20 (October 2026). The April 2026 release, v19, split Defense Evasion into Stealth and Defense Impairment, which is why DL-0009 moved from T1562.008 to T1685.002.
 
 | ID | ATT&CK | Tactic | Detection | Data | Attack caught | Normal flagged |
 |---|---|---|---|---|---|---|
@@ -12,7 +12,8 @@ Ten detections, each tested against public attack data and normal activity on ev
 | [DL-0006](../detections/T1136.001-account-created/) | T1136.001, T1136.002 Create Account | Persistence | Local account created, or new account made privileged within an hour | Security 4720, 4728, 4732, 4756 | 3 / 3 | 0 / 3 |
 | [DL-0007](../detections/T1021.002-admin-share-remote-exec/) | T1021.002 SMB/Windows Admin Shares | Lateral Movement | Writes to ADMIN$ or C$, PsExec pipes, Impacket output and service patterns | Security 5145, Sysmon 1, 13 | 20 / 20 | 0 / 37 |
 | [DL-0008](../detections/T1098-account-manipulation/) | T1098 Account Manipulation | Persistence, Privilege Escalation | Privileged group addition, DSRM backdoor, SPN added to a user | Security 4728, 4732, 4756, 4657, 4794, 5136 | 7 / 7 | 0 / 43 |
-| [DL-0009](../detections/T1562.008-cloudtrail-logging-stopped/) | T1562.008 Disable or Modify Cloud Logs | Defense Evasion | CloudTrail trail stopped or deleted (StopLogging, DeleteTrail), allowed or refused | AWSCloudTrail | 4 / 4 | 0 / 5 |
+| [DL-0009](../detections/T1685.002-cloudtrail-logging-stopped/) | T1685.002 Disable or Modify Cloud Log (T1562.008 before ATT&CK v19) | Defense Impairment | CloudTrail trail stopped or deleted (StopLogging, DeleteTrail), allowed or refused | AWSCloudTrail | 4 / 4 | 0 / 5 |
 | [DL-0010](../detections/T1110.003-entra-password-spray/) | T1110.003 Password Spraying | Credential Access | Ten or more Entra ID accounts failing from one address, or from one tool across five or more addresses, in an hour | SigninLogs | 2 / 2 sprays | 0 alerts / 45 |
 
 Every detection's README explains the logic in plain English, what it misses, and where the honest limits of its test data are.
+

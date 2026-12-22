@@ -1,5 +1,6 @@
-# How fixtures/T1562.008/*.json are built. Rebuild: python3 -m lab fixtures build T1562.008
-technique: T1562.008
+# How fixtures/T1685.002/*.json are built. Rebuild: python3 -m lab fixtures build T1685.002
+# The source folders keep Splunk Attack Data's name for this technique before ATT&CK v19 (T1562.008).
+technique: T1685.002
 table: AWSCloudTrail   # rows shaped like Sentinel's AWSCloudTrail table (see lab/cloud.py)
 source:   # under datasets/splunk-attack-data
   - T1562.008/stop_delete_cloudtrail/aws_cloudtrail_events.json

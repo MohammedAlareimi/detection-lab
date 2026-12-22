@@ -1,4 +1,4 @@
-# DL-0009: AWS CloudTrail logging stopped or a trail deleted (T1562.008)
+# DL-0009: AWS CloudTrail logging stopped or a trail deleted (T1685.002)
 
 **Status:** experimental · **Severity:** High · **Tested:** 4 of 4 attack events, 0 alerts on trail set-up and a widening update
 
@@ -8,7 +8,9 @@ Written in the [Palantir Alerting and Detection Strategy](https://github.com/pal
 Spot someone switching off an AWS account's audit log, usually the first thing an attacker does after getting in, so that nothing they do next is recorded.
 
 ## Categorisation
-MITRE ATT&CK: Defense Evasion (TA0005), [Impair Defenses: Disable or Modify Cloud Logs (T1562.008)](https://attack.mitre.org/techniques/T1562/008/).
+MITRE ATT&CK: Defense Impairment (TA0112), [Disable or Modify Tools: Disable or Modify Cloud Log (T1685.002)](https://attack.mitre.org/techniques/T1685/002/).
+
+Before ATT&CK v19 (April 2026) this was Defense Evasion, [Impair Defenses: Disable or Modify Cloud Logs (T1562.008)](https://attack.mitre.org/techniques/T1562/008/). v19 split Defense Evasion into Stealth and Defense Impairment and revoked T1562.008 in favour of T1685.002, so older rules, reports and tools may still use the old ID.
 
 ## Strategy abstract
 CloudTrail records every AWS API call, including calls to CloudTrail itself. Two calls switch a trail off outright: `StopLogging` pauses it and `DeleteTrail` removes it. The rule alerts on either, whether AWS allowed it or refused it, and shows who made the call, from where, with which tool, and against which trail.
@@ -42,7 +44,7 @@ Tested automatically on every pull request. CI loads the fixtures into the Kusto
 
 | Test | Data | Expected | Result |
 |---|---|---|---|
-| Attack | [Four CloudTrail records](../../fixtures/T1562.008/manifest.yaml): Stratus Red Team stopping a trail, Atomic Red Team deleting a trail twice, and a trail deleted at the end of a second simulation | 4 | 4 |
+| Attack | [Four CloudTrail records](../../fixtures/T1685.002/manifest.yaml): Stratus Red Team stopping a trail, Atomic Red Team deleting a trail twice, and a trail deleted at the end of a second simulation | 4 | 4 |
 | Normal | Five records from setting a trail up: creating its bucket and bucket policy, creating the trail, starting logging, and an UpdateTrail call that widens logging | 0 | 0 |
 
 **Honest limit of this test:** nine events is a small sample, and the normal data is the set-up of one trail, not a real account's everyday activity. It proves the rule picks out the two calls that switch logging off and ignores the calls around them, including the near miss of UpdateTrail. Because the rule matches two specific API names, a larger sample would not change its logic, but it would show how often legitimate teardown happens in a given organisation.
@@ -61,7 +63,7 @@ High. Turning off the audit log is rarely done by accident and nearly always com
 4. Check for the other ways to hide: S3 bucket deletion or policy changes on the log bucket, GuardDuty or Config being disabled, new IAM users or access keys.
 
 ## Additional resources
-- [MITRE ATT&CK: T1562.008](https://attack.mitre.org/techniques/T1562/008/)
+- [MITRE ATT&CK: T1685.002](https://attack.mitre.org/techniques/T1685/002/) (formerly [T1562.008](https://attack.mitre.org/techniques/T1562/008/))
 - [AWS: StopLogging API](https://docs.aws.amazon.com/awscloudtrail/latest/APIReference/API_StopLogging.html) and [DeleteTrail API](https://docs.aws.amazon.com/awscloudtrail/latest/APIReference/API_DeleteTrail.html)
 - [Stratus Red Team: Stop CloudTrail trail](https://stratus-red-team.cloud/attack-techniques/AWS/aws.defense-evasion.cloudtrail-stop/)
-- [Atomic Red Team T1562.008 tests](https://github.com/redcanaryco/atomic-red-team/blob/master/atomics/T1562.008/T1562.008.md)
+- [Atomic Red Team tests (filed under the old ID, T1562.008)](https://github.com/redcanaryco/atomic-red-team/blob/master/atomics/T1562.008/T1562.008.md)
