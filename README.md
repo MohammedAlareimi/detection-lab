@@ -6,11 +6,11 @@ SIEM engineering, done the way a production team would do it. This lab has ten M
 
 | | |
 |---|---|
-| Detections | 10: eight on Windows logs, one on AWS CloudTrail, one on Entra ID sign-ins, covering credential access, execution, persistence, privilege escalation, lateral movement and defence evasion ([coverage](docs/techniques.md)) |
+| Detections | 10: eight on Windows logs, one on AWS CloudTrail, one on Entra ID sign-ins, covering credential access, execution, persistence, privilege escalation, lateral movement and defence impairment ([coverage](docs/techniques.md), [ATT&CK Navigator layer](docs/coverage/attack-layer.json)) |
 | Tests | Every detection is checked for exact attack counts and zero hits on normal activity, in Microsoft's KQL engine, on every pull request |
 | Live in Sentinel | All 8 Windows rules raised incidents on replayed attack data in a live workspace, now taken down ([evidence](docs/evidence/README.md)). The two cloud rules are written for Sentinel's own AWS and Entra tables and tested in CI |
 | Automation | A Logic App comments on, tags and prioritises every incident within about 15 seconds ([playbook](infra/sentinel/playbooks/README.md)) |
-| Cost | £0 so far. The workspace has a daily cap and the subscription has a budget alert |
+| Cost | £0. The workspace ran with a daily ingestion cap and a budget alert, and was taken down after the recorded runs |
 
 ## How it fits together
 
@@ -46,7 +46,7 @@ Each detection is written once. Its `detection.yaml` holds the query, schedule, 
 | [DL-0006](detections/T1136.001-account-created/) | T1136.001, T1136.002 Create Account | Local account created, or a new account made privileged within an hour | 3 / 3 | 0 / 3 |
 | [DL-0007](detections/T1021.002-admin-share-remote-exec/) | T1021.002 SMB Admin Shares | PsExec and Impacket remote execution over ADMIN$ and C$ | 20 / 20 | 0 / 37 |
 | [DL-0008](detections/T1098-account-manipulation/) | T1098 Account Manipulation | Privileged group addition, DSRM backdoor, SPN added to a user | 7 / 7 | 0 / 43 |
-| [DL-0009](detections/T1562.008-cloudtrail-logging-stopped/) | T1562.008 Disable Cloud Logs | AWS CloudTrail trail stopped or deleted, allowed or refused | 4 / 4 | 0 / 5 |
+| [DL-0009](detections/T1685.002-cloudtrail-logging-stopped/) | T1685.002 Disable or Modify Cloud Log | AWS CloudTrail trail stopped or deleted, allowed or refused | 4 / 4 | 0 / 5 |
 | [DL-0010](detections/T1110.003-entra-password-spray/) | T1110.003 Password Spraying | Entra ID spray from one address, or one tool spread across many addresses | 2 / 2 sprays | 0 / 45 |
 
 Every detection has a write-up in the [Alerting and Detection Strategy](https://github.com/palantir/alerting-detection-strategy-framework) format: the goal, the technical context, blind spots, false positives, how it was validated and how to respond. There is also a Sigma version for portability.
@@ -65,7 +65,7 @@ Every detection has a write-up in the [Alerting and Detection Strategy](https://
 - **Lab data, not an estate.** The fixtures come from public attack simulations (Splunk's attack_data, built with Atomic Red Team and similar tools). Passing tests show the logic works on that data. They do not prove it catches every variant, or stays quiet on every real network.
 - **Some normal samples are small.** DL-0006 has 3 normal events and DL-0003 has 13. Those zero false positive results are weaker evidence than DL-0001's 225, and more normal data from a real estate would be needed to trust them in production.
 - **Replayed timestamps.** Azure only accepts recent events, so the replay moves timestamps to just before now. That proves the rules run and raise incidents in Sentinel, but exact alert counts are checked in CI on the original timestamps, not in the live run.
-- **Cloud rules are tested, not live.** DL-0009 and DL-0010 read Sentinel's `AWSCloudTrail` and `SigninLogs` tables. The lab workspace has no AWS or Entra connector, so they run in CI against fixtures with those tables' columns, not in the live workspace. Linux is not covered yet.
+- **Cloud rules are tested, not live.** DL-0009 and DL-0010 read Sentinel's `AWSCloudTrail` and `SigninLogs` tables. The lab workspace had no AWS or Entra connector, so they run in CI against fixtures with those tables' columns, and were not part of the live run. Linux is not covered yet.
 
 ## Run it yourself
 

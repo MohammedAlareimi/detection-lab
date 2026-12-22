@@ -5,12 +5,12 @@ description: >
   Detects StopLogging and DeleteTrail calls against CloudTrail, successful or refused,
   which switch off the AWS account's audit record.
 references:
-  - https://attack.mitre.org/techniques/T1562/008/
+  - https://attack.mitre.org/techniques/T1685/002/
 author: Mohammed Alareimi
 date: 2026-12-21
 tags:
-  - attack.defense-evasion
-  - attack.t1562.008
+  - attack.defense-impairment
+  - attack.t1685.002
 logsource:
   product: aws
   service: cloudtrail

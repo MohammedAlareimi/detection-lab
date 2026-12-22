@@ -108,10 +108,10 @@
     ]
   },
   "DL-0009": {
-    "message": "<p><b>DL-0009 triage</b> (added automatically)</p><p>MITRE ATT&CK: <a href=\"https://attack.mitre.org/techniques/T1562/008/\">T1562.008</a>. Severity: High.</p><p>First steps:</p><ol><li>Read <code>UserIdentityArn</code>, <code>SourceIpAddress</code> and <code>UserAgent</code>. Is this a known deployment role running from your pipeline, with a change record?</li><li>If not, turn the trail back on (<code>StartLogging</code>) or recreate it straight away, and check for an organisation trail that may still be recording.</li><li>Treat the credentials as compromised: disable the access key or session, and look at everything that identity did in the hour before the call, while it was still being recorded.</li><li>Check for the other ways to hide: S3 bucket deletion or policy changes on the log bucket, GuardDuty or Config being disabled, new IAM users or access keys.</li></ol><p>Full write-up: <a href=\"https://github.com/MohammedAlareimi/detection-lab/blob/main/detections/T1562.008-cloudtrail-logging-stopped/README.md\">detections/T1562.008-cloudtrail-logging-stopped</a></p>",
+    "message": "<p><b>DL-0009 triage</b> (added automatically)</p><p>MITRE ATT&CK: <a href=\"https://attack.mitre.org/techniques/T1685/002/\">T1685.002</a>. Severity: High.</p><p>First steps:</p><ol><li>Read <code>UserIdentityArn</code>, <code>SourceIpAddress</code> and <code>UserAgent</code>. Is this a known deployment role running from your pipeline, with a change record?</li><li>If not, turn the trail back on (<code>StartLogging</code>) or recreate it straight away, and check for an organisation trail that may still be recording.</li><li>Treat the credentials as compromised: disable the access key or session, and look at everything that identity did in the hour before the call, while it was still being recorded.</li><li>Check for the other ways to hide: S3 bucket deletion or policy changes on the log bucket, GuardDuty or Config being disabled, new IAM users or access keys.</li></ol><p>Full write-up: <a href=\"https://github.com/MohammedAlareimi/detection-lab/blob/main/detections/T1685.002-cloudtrail-logging-stopped/README.md\">detections/T1685.002-cloudtrail-logging-stopped</a></p>",
     "labels": [
       {
-        "labelName": "T1562.008",
+        "labelName": "T1685.002",
         "labelType": "User"
       },
       {

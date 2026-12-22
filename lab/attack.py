@@ -18,5 +18,5 @@ TECHNIQUE_TACTICS: dict[str, set[str]] = {
     "T1136.002": {"Persistence"},
     "T1021.002": {"LateralMovement"},
     "T1098": {"Persistence", "PrivilegeEscalation"},
-    "T1562.008": {"DefenseEvasion"},
+    "T1685.002": {"DefenseImpairment"},  # ATT&CK v19; revoked T1562.008 (Defense Evasion)
 }

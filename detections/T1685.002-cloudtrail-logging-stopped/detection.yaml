@@ -12,10 +12,10 @@ description: >
   to narrow it, to prove the rule tells them apart.
 author: Mohammed Alareimi
 created: 2026-12-21
-modified: 2026-12-21
+modified: 2026-12-22
 attack:
-  tactics: [DefenseEvasion]
-  techniques: [T1562.008]
+  tactics: [DefenseImpairment]
+  techniques: [T1685.002]
 severity: High
 data_sources:
   - table: AWSCloudTrail
@@ -42,11 +42,11 @@ queries:
 tests:
   - name: Catches the trail stopped by Stratus Red Team and the three trails deleted
     kind: attack
-    fixture: fixtures/T1562.008/attack.json
+    fixture: fixtures/T1685.002/attack.json
     expect: {count: 4}
   - name: Silent on creating, starting and widening a trail
     kind: benign
-    fixture: fixtures/T1562.008/benign.json
+    fixture: fixtures/T1685.002/benign.json
     expect: {count: 0}
 false_positives:
   - >
@@ -75,11 +75,14 @@ blind_spots:
     Sentinel only sees CloudTrail if the AWS connector is set up for the account and
     region. A trail stopped in a region or account outside the connector is invisible.
 references:
+  - https://attack.mitre.org/techniques/T1685/002/
   - https://attack.mitre.org/techniques/T1562/008/
   - https://docs.aws.amazon.com/awscloudtrail/latest/APIReference/API_StopLogging.html
   - https://docs.aws.amazon.com/awscloudtrail/latest/APIReference/API_DeleteTrail.html
   - https://stratus-red-team.cloud/attack-techniques/AWS/aws.defense-evasion.cloudtrail-stop/
   - https://github.com/redcanaryco/atomic-red-team/blob/master/atomics/T1562.008/T1562.008.md
 changelog:
+  - date: 2026-12-22
+    change: Remapped to ATT&CK v19, T1685.002 Disable or Modify Cloud Log (Defense Impairment), which revoked T1562.008 (Defense Evasion). Logic and tests unchanged.
   - date: 2026-12-21
     change: Created. 4 of 4 attack events, 0 alerts on trail set-up and a widening update.
