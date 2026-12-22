@@ -41,6 +41,9 @@ DL-0006 looked back two hours but ran every hour, so the review on 21 December p
 
 The fix ([PR #38](https://github.com/MohammedAlareimi/detection-lab/pull/38)) gives each run its own hour to report on, ending ten minutes before the run starts, and CI now replays Sentinel's hourly schedule to prove each account is reported once. The [DL-0006 write-up](../../detections/T1136.001-account-created/README.md) explains the design.
 
+## 22 December 2026: workspace taken down
+With the live runs recorded above, the workspace was permanently deleted. Nothing in the repo depended on it: the detections are tested in CI on every pull request, and [infra/sentinel](../../infra/sentinel/README.md) rebuilds the table, ingestion, rules, playbook and automation rule from scratch.
+
 ## What this does and does not prove
 - **Proves:** the Bicep deploys cleanly, the custom table and ingestion pipeline work end to end, each rule's KQL runs in Sentinel itself (not only in the emulator), entity mapping and ATT&CK mapping are accepted, and each rule raises an incident on attack data.
 - **Does not prove:** exact alert counts. Replayed timestamps are packed close together (see [`lab/ingest.py`](../../lab/ingest.py)), so rules that count per time window can merge separate attacks into one alert. Exact counts are checked in CI against the original timestamps.
