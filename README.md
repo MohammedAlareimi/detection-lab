@@ -2,13 +2,13 @@
 
 SIEM engineering, done the way a production team would do it. This lab has ten MITRE ATT&CK detections written as code, across Windows endpoints, AWS and Entra ID. Every pull request tests each one against public attack data and normal activity. Bicep deploys them to Microsoft Sentinel, where the Windows rules have fired on replayed attacks, and a SOAR playbook triages every incident they raise.
 
-**Status:** Phase 1 (Microsoft Sentinel) is working end to end. Splunk and Elastic versions of the same detections come next.
+**Status:** Phase 1 (Microsoft Sentinel) was run end to end in a live workspace in December 2026. That workspace has since been taken down; the evidence is kept in [docs/evidence](docs/evidence/README.md), and the whole environment can be rebuilt from [infra/sentinel](infra/sentinel/README.md). Splunk and Elastic versions of the same detections come next.
 
 | | |
 |---|---|
 | Detections | 10: eight on Windows logs, one on AWS CloudTrail, one on Entra ID sign-ins, covering credential access, execution, persistence, privilege escalation, lateral movement and defence evasion ([coverage](docs/techniques.md)) |
 | Tests | Every detection is checked for exact attack counts and zero hits on normal activity, in Microsoft's KQL engine, on every pull request |
-| Live in Sentinel | All 8 Windows rules raised incidents on replayed attack data ([evidence](docs/evidence/README.md)). The two cloud rules are written for Sentinel's own AWS and Entra tables and tested in CI |
+| Live in Sentinel | All 8 Windows rules raised incidents on replayed attack data in a live workspace, now taken down ([evidence](docs/evidence/README.md)). The two cloud rules are written for Sentinel's own AWS and Entra tables and tested in CI |
 | Automation | A Logic App comments on, tags and prioritises every incident within about 15 seconds ([playbook](infra/sentinel/playbooks/README.md)) |
 | Cost | £0 so far. The workspace has a daily cap and the subscription has a budget alert |
 
