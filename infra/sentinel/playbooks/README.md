@@ -40,7 +40,7 @@ The trigger comes through the Sentinel connector. Every other step is a built-in
 
 ## Cost
 
-The Consumption plan bills per action run, and each subscription gets 4,000 built-in actions free every month. One incident uses about six actions plus one connector call. A full replay of all eight detections uses under 50 actions, so in practice the cost is nothing. An idle playbook costs nothing at all.
+The Consumption plan bills per action run, and each subscription gets 4,000 built-in actions free every month. One incident uses about six actions plus one connector call. A full replay of the eight Windows detections uses under 50 actions, so in practice the cost is nothing. An idle playbook costs nothing at all.
 
 ## Deploying
 
