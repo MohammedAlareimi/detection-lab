@@ -39,7 +39,7 @@ The same run showed that redeploying a scheduled rule makes Sentinel run it at o
 ## 21 December 2026: a duplicate alert, predicted and then seen
 DL-0006 looked back two hours but ran every hour, so the review on 21 December predicted it would check the same account creations twice. At 23:05 its next scheduled run did exactly that: incident 59 repeated an account already reported in incident 38, from events replayed at 21:06. No other rule raised anything, because their look-back matches their schedule.
 
-The fix ([PR #38](https://github.com/MohammedAlareimi/detection-lab/pull/38)) gives each run its own hour to report on, ending ten minutes before the run starts, and CI now replays Sentinel's hourly schedule to prove each account is reported once. The [DL-0006 write-up](../../detections/T1136.001-account-created/README.md) explains the design.
+The fix gives each run its own hour to report on, ending ten minutes before the run starts, and CI now replays Sentinel's hourly schedule to prove each account is reported once. The [DL-0006 write-up](../../detections/T1136.001-account-created/README.md) explains the design.
 
 ## 22 December 2026: workspace taken down
 With the live runs recorded above, the workspace was permanently deleted. Nothing in the repo depended on it: the detections are tested in CI on every pull request, and [infra/sentinel](../../infra/sentinel/README.md) rebuilds the table, ingestion, rules, playbook and automation rule from scratch.
