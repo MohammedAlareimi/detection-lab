@@ -66,4 +66,4 @@ High. Turning off the audit log is rarely done by accident and nearly always com
 - [MITRE ATT&CK: T1685.002](https://attack.mitre.org/techniques/T1685/002/) (formerly [T1562.008](https://attack.mitre.org/techniques/T1562/008/))
 - [AWS: StopLogging API](https://docs.aws.amazon.com/awscloudtrail/latest/APIReference/API_StopLogging.html) and [DeleteTrail API](https://docs.aws.amazon.com/awscloudtrail/latest/APIReference/API_DeleteTrail.html)
 - [Stratus Red Team: Stop CloudTrail trail](https://stratus-red-team.cloud/attack-techniques/AWS/aws.defense-evasion.cloudtrail-stop/)
-- [Atomic Red Team tests (filed under the old ID, T1562.008)](https://github.com/redcanaryco/atomic-red-team/blob/master/atomics/T1562.008/T1562.008.md)
+- [Atomic Red Team tests for T1685.002](https://github.com/redcanaryco/atomic-red-team/blob/master/atomics/T1685.002/T1685.002.md)
