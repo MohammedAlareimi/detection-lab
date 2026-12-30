@@ -91,7 +91,7 @@ To deploy to your own Sentinel workspace, see [infra/sentinel/README.md](infra/s
 
 ## Roadmap
 
-1. **Sentinel** (done): detections, CI tests, live deployment, SOAR playbook. Still to come: a health workbook and deployment from GitHub Actions.
+1. **Sentinel** (done): detections, CI tests, live deployment, SOAR playbook. Still to come: deployment from GitHub Actions.
 2. **Splunk:** the same detections in SPL, tested against the same fixtures.
 3. **Elastic:** the same detections in ES|QL.
 
