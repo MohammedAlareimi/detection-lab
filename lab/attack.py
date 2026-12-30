@@ -10,6 +10,7 @@ TECHNIQUE_TACTICS: dict[str, set[str]] = {
     "T1059.001": {"Execution"},
     "T1053.005": {"Execution", "Persistence", "PrivilegeEscalation"},
     "T1547.001": {"Persistence", "PrivilegeEscalation"},
+    "T1547.004": {"Persistence", "PrivilegeEscalation"},
     "T1110": {"CredentialAccess"},
     "T1110.001": {"CredentialAccess"},
     "T1110.003": {"CredentialAccess"},
@@ -18,5 +19,6 @@ TECHNIQUE_TACTICS: dict[str, set[str]] = {
     "T1136.002": {"Persistence"},
     "T1021.002": {"LateralMovement"},
     "T1098": {"Persistence", "PrivilegeEscalation"},
+    "T1098.007": {"Persistence", "PrivilegeEscalation"},
     "T1685.002": {"DefenseImpairment"},  # ATT&CK v19; revoked T1562.008 (Defense Evasion)
 }

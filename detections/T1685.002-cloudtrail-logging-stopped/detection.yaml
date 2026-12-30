@@ -82,7 +82,7 @@ references:
   - https://docs.aws.amazon.com/awscloudtrail/latest/APIReference/API_StopLogging.html
   - https://docs.aws.amazon.com/awscloudtrail/latest/APIReference/API_DeleteTrail.html
   - https://stratus-red-team.cloud/attack-techniques/AWS/aws.defense-evasion.cloudtrail-stop/
-  - https://github.com/redcanaryco/atomic-red-team/blob/master/atomics/T1562.008/T1562.008.md
+  - https://github.com/redcanaryco/atomic-red-team/blob/master/atomics/T1685.002/T1685.002.md
 changelog:
   - date: 2026-12-30
     change: >

@@ -154,6 +154,14 @@ class Emulator:
                 raise KustoError(f"file ingest failed:\n{file_error}\n\ninline ingest failed:\n{inline_error}") from inline_error
         return name
 
+    def load_inline(self, name: str, rows: list[dict], table: str = cloud.WINDOWS_TABLE) -> str:
+        """Create a table from a few rows, sent in the command itself. Returns the table name."""
+        self.mgmt(f".drop table ['{name}'] ifexists")
+        self.mgmt(create_table_command(name, table))
+        lines = "".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows)
+        self.mgmt(ingest_inline_command(name, lines, table))
+        return name
+
     def count(self, table: str, detection_query: str, run_time: datetime | None = None,
               period: timedelta | None = None, source_table: str = cloud.WINDOWS_TABLE,
               delay: timedelta = timedelta(0)) -> int:

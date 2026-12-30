@@ -22,13 +22,16 @@ detection:
       - 'C:\Windows\System32\'
       - 'C:\Windows\SysWOW64\'
       - 'C:\Program Files'
+  filter_defender:
+    SourceImage|startswith: 'C:\ProgramData\Microsoft\Windows Defender\Platform\'
+    SourceImage|endswith: '\MsMpEng.exe'
   selection_dump_stack:
     CallTrace|contains:
       - 'dbghelp.dll'
       - 'dbgcore.dll'
       - 'comsvcs.dll'
       - 'UNKNOWN'
-  condition: selection_target and (not filter_trusted_location or selection_dump_stack)
+  condition: selection_target and (not (filter_trusted_location or filter_defender) or selection_dump_stack)
 falsepositives:
   - Security and backup agents installed outside Program Files
   - Crash dumps taken by administrators or Windows Error Reporting

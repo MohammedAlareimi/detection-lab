@@ -24,7 +24,7 @@ Either one raises an alert that says which shape it was, how many accounts and a
 
 **Why many failures for one account do not alert.** Thirty bad passwords against one account is brute force (T1110.001), a different technique with a different response (protect that one account). Entra's Smart Lockout already handles most of it. The rule counts *distinct* accounts, so brute force on one account never reaches the threshold, and the test data includes exactly that case to prove it.
 
-**The result codes.** Entra's documented codes: `50126` invalid username or password, `50053` account locked (often caused by the spray itself), `50055` password expired. Codes for attempts blocked before the password is checked, such as Conditional Access or legacy authentication blocks, are left out on purpose; see blind spots.
+**The result codes.** Entra's documented codes: `50126` invalid username or password, `50053` account locked by Smart Lockout (often caused by the spray itself) or the address blocked as malicious, `50055` password expired. Codes for attempts blocked before the password is checked, such as Conditional Access or legacy authentication blocks, are left out on purpose; see blind spots.
 
 **Each hour is judged once, after late sign-ins arrive.** Sentinel runs the rule every hour over the last three hours. Each run only reports the clock hour that ended between 70 and 10 minutes before it started. Those hours tile the timeline, so every hour is reported by exactly one run. The ten minutes leave time for sign-in records that arrive late, and the three-hour look-back always covers the whole hour being judged. CI replays this schedule over the test data and checks for exactly two alerts in total, which proves no spray is reported twice. The same approach fixed duplicate alerts in [DL-0006](../T1136.001-account-created/).
 
@@ -34,7 +34,7 @@ Either one raises an alert that says which shape it was, how many accounts and a
 - **A tool that changes its fingerprint.** A spray that rotates user agents or applications breaks the second shape's grouping. Counting failures per hour across the whole tenant would catch it, at the cost of more noise on large tenants.
 - **Slow sprays.** A few accounts an hour over days never reaches ten in an hour. A daily copy with a higher threshold covers it.
 - **Hour edges.** A spray straddling an hour boundary can split into two halves below the threshold. Each test spray fell inside one hour.
-- **Blocked attempts.** Attempts Entra blocks before checking the password (Smart Lockout, Conditional Access, legacy authentication blocks) are not counted. They did not get a password guess, but a spray mostly hitting blocked accounts may stay under the threshold.
+- **Blocked attempts.** Attempts stopped by Conditional Access or a legacy authentication block have other result codes and are not counted, so a spray that is mostly blocked may stay under the threshold. Smart Lockout is counted, because it returns `50053`.
 - **Other sign-in tables.** Non-interactive and service principal sign-ins live in `AADNonInteractiveUserSignInLogs` and `AADServicePrincipalSignInLogs`, which this rule does not read.
 - **Thresholds not tuned against real noise.** See Validation.
 

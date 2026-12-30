@@ -39,10 +39,14 @@
     ]
   },
   "DL-0004": {
-    "message": "<p><b>DL-0004 triage</b> (added automatically)</p><p>MITRE ATT&CK: <a href=\"https://attack.mitre.org/techniques/T1547/001/\">T1547.001</a>. Severity: Medium.</p><p>First steps:</p><ol><li>Read <code>TargetObject</code>, <code>Details</code> and <code>Reason</code>. What will run, and from where?</li><li>Check <code>Image</code> and <code>User</code>. A deployment tool or an admin's change window may explain it.</li><li>Look at the program or command in <code>Details</code>: is the file there, is it signed, when did it appear?</li><li>If malicious, export the key (<code>reg export</code>) for evidence, remove the value, and find the program and how it got there. For BootExecute or Winlogon changes, check the machine boots cleanly before returning it to the user.</li></ol><p>Full write-up: <a href=\"https://github.com/MohammedAlareimi/detection-lab/blob/main/detections/T1547.001-autostart-registry/README.md\">detections/T1547.001-autostart-registry</a></p>",
+    "message": "<p><b>DL-0004 triage</b> (added automatically)</p><p>MITRE ATT&CK: <a href=\"https://attack.mitre.org/techniques/T1547/001/\">T1547.001</a>, <a href=\"https://attack.mitre.org/techniques/T1547/004/\">T1547.004</a>. Severity: Medium.</p><p>First steps:</p><ol><li>Read <code>TargetObject</code>, <code>Details</code> and <code>Reason</code>. What will run, and from where?</li><li>Check <code>Image</code> and <code>User</code>. A deployment tool or an admin's change window may explain it.</li><li>Look at the program or command in <code>Details</code>: is the file there, is it signed, when did it appear?</li><li>If malicious, export the key (<code>reg export</code>) for evidence, remove the value, and find the program and how it got there. For BootExecute or Winlogon changes, check the machine boots cleanly before returning it to the user.</li></ol><p>Full write-up: <a href=\"https://github.com/MohammedAlareimi/detection-lab/blob/main/detections/T1547.001-autostart-registry/README.md\">detections/T1547.001-autostart-registry</a></p>",
     "labels": [
       {
         "labelName": "T1547.001",
+        "labelType": "User"
+      },
+      {
+        "labelName": "T1547.004",
         "labelType": "User"
       },
       {
@@ -95,10 +99,14 @@
     ]
   },
   "DL-0008": {
-    "message": "<p><b>DL-0008 triage</b> (added automatically)</p><p>MITRE ATT&CK: <a href=\"https://attack.mitre.org/techniques/T1098/\">T1098</a>. Severity: High.</p><p>First steps:</p><ol><li>Read <code>Reason</code>, <code>Actor</code> and <code>Target</code>. Is there a change record?</li><li>For a group addition: check where <code>Target</code> has logged on since, and what <code>Actor</code> has done in the last day. A self-add means the account already had rights it shouldn't have; find out how.</li><li>For DSRM: set <code>DsrmAdminLogonBehavior</code> back to <code>1</code> or remove it, reset the DSRM password on every domain controller, and treat the domain as compromised.</li><li>For an SPN on a user: remove it, reset that user's password to something long, and look for Kerberos service ticket requests (4769) for the SPN since it was added.</li></ol><p>Full write-up: <a href=\"https://github.com/MohammedAlareimi/detection-lab/blob/main/detections/T1098-account-manipulation/README.md\">detections/T1098-account-manipulation</a></p>",
+    "message": "<p><b>DL-0008 triage</b> (added automatically)</p><p>MITRE ATT&CK: <a href=\"https://attack.mitre.org/techniques/T1098/\">T1098</a>, <a href=\"https://attack.mitre.org/techniques/T1098/007/\">T1098.007</a>. Severity: High.</p><p>First steps:</p><ol><li>Read <code>Reason</code>, <code>Actor</code> and <code>Target</code>. Is there a change record?</li><li>For a group addition: check where <code>Target</code> has logged on since, and what <code>Actor</code> has done in the last day. A self-add means the account already had rights it shouldn't have; find out how.</li><li>For DSRM: set <code>DsrmAdminLogonBehavior</code> back to <code>1</code> or remove it, reset the DSRM password on every domain controller, and treat the domain as compromised.</li><li>For an SPN on a user: remove it, reset that user's password to something long, and look for Kerberos service ticket requests (4769) for the SPN since it was added.</li></ol><p>Full write-up: <a href=\"https://github.com/MohammedAlareimi/detection-lab/blob/main/detections/T1098-account-manipulation/README.md\">detections/T1098-account-manipulation</a></p>",
     "labels": [
       {
         "labelName": "T1098",
+        "labelType": "User"
+      },
+      {
+        "labelName": "T1098.007",
         "labelType": "User"
       },
       {

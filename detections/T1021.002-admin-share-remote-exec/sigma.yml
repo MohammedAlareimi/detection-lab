@@ -38,8 +38,8 @@ title: Impacket Command Output Redirected to the Local Admin Share
 id: 69db5791-9c42-4676-8287-f0bb3baac56f
 status: experimental
 description: >
-  Detects cmd.exe command lines that send their output to \\127.0.0.1\ADMIN$\__ or
-  C$\__, the default way Impacket smbexec and wmiexec return results.
+  Detects command lines that send their output to a file starting with __ on ADMIN$ or a
+  drive share, the default way Impacket smbexec and wmiexec return results.
 references:
   - https://github.com/fortra/impacket
 author: Mohammed Alareimi
@@ -52,7 +52,7 @@ logsource:
   product: windows
 detection:
   impacket_output:
-    CommandLine|re: '(?i)\\\\127\.0\.0\.1\\(admin|[a-z])\$\\__'
+    CommandLine|re: '(?i)>\s*\\\\[^\\\s]+\\(admin|[a-z])\$\\__'
   condition: impacket_output
 falsepositives:
   - Unlikely

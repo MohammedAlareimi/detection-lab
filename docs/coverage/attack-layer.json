@@ -82,6 +82,19 @@
       ]
     },
     {
+      "techniqueID": "T1098.007",
+      "score": 1,
+      "color": "#4a90d9",
+      "comment": "DL-0008: Account given admin rights or a hidden way back in (privileged group, DSRM backdoor, SPN on a user)",
+      "enabled": true,
+      "links": [
+        {
+          "label": "DL-0008",
+          "url": "https://github.com/MohammedAlareimi/detection-lab/tree/main/detections/T1098-account-manipulation"
+        }
+      ]
+    },
+    {
       "techniqueID": "T1110.003",
       "score": 2,
       "color": "#4a90d9",
@@ -126,6 +139,19 @@
     },
     {
       "techniqueID": "T1547.001",
+      "score": 1,
+      "color": "#4a90d9",
+      "comment": "DL-0004: Autostart registry value set by a script host, pointing at a script host or writable folder, or at a boot-critical key",
+      "enabled": true,
+      "links": [
+        {
+          "label": "DL-0004",
+          "url": "https://github.com/MohammedAlareimi/detection-lab/tree/main/detections/T1547.001-autostart-registry"
+        }
+      ]
+    },
+    {
+      "techniqueID": "T1547.004",
       "score": 1,
       "color": "#4a90d9",
       "comment": "DL-0004: Autostart registry value set by a script host, pointing at a script host or writable folder, or at a boot-critical key",
