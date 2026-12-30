@@ -29,6 +29,7 @@ Windows writes Security Event ID 4698 whenever a scheduled task is created, and 
 - *`.bat` files.* The Npcap watchdog runs a batch file, from Program Files. The location matters more than the file type.
 
 **The query, piece by piece.**
+- `now() - 70m` to `now() - 10m` gives each hourly run its own hour, ending ten minutes before the run starts. Those hours tile the timeline, so an event that takes a few minutes to reach Sentinel is still checked, and checked once.
 - `EventData.TaskContent` holds the XML. `extract(@"<Command>([^<]*)</Command>", 1, TaskContent)` takes the text between the Command tags. A full XML parse (`parse_xml`) would also work, but a task can have several actions, which makes the parsed shape change from one task to the next; the regex is simpler and handles that.
 - `replace_string(..., '"', '')` removes quotes that sometimes wrap the path.
 - `extract(@"([^\\]+)$", 1, Command)` keeps everything after the last backslash: the program name.

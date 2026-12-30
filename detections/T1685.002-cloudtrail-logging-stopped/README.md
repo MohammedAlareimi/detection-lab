@@ -25,6 +25,7 @@ CloudTrail records every AWS API call, including calls to CloudTrail itself. Two
 **Sentinel's table.** This query is written against `AWSCloudTrail`, the table Microsoft Sentinel's Amazon Web Services connector fills, so it runs unchanged in a workspace that has the connector. The lab's own workspace has no AWS connector, so this rule is tested in CI but not deployed there. The fixture rows use Sentinel's column names (`EventName`, `UserIdentityArn`, `RequestParameters` stored as a JSON string, and so on), converted from the raw CloudTrail records by [`lab/cloud.py`](../../lab/cloud.py).
 
 **The query, piece by piece.**
+- `now() - 70m` to `now() - 10m` gives each hourly run its own hour, ending ten minutes before the run starts. Those hours tile the timeline, so an event that takes a few minutes to reach Sentinel is still checked, and checked once.
 - `EventSource == "cloudtrail.amazonaws.com"` keeps only calls to the CloudTrail service, so a same-named API elsewhere can never match.
 - `parse_json(RequestParameters).name` reads the trail's name out of the request, because Sentinel stores the parameters as text.
 - `iff(isempty(ErrorCode), ...)` turns the error code into a plain outcome for the analyst.

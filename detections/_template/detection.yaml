@@ -18,10 +18,12 @@ data_sources:
 queries:
   sentinel:
     query: |
+      // Each run reports the hour ending ten minutes before it starts, so late events still count.
       LabWinEvent_CL
+      | where TimeGenerated > now() - 70m and TimeGenerated <= now() - 10m
       | where EventID == 10
     frequency: 1h
-    period: 1h
+    period: 2h
     trigger: {operator: gt, threshold: 0}
     entities:
       - {type: Host, column: Computer}

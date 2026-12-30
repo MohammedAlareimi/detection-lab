@@ -12,7 +12,7 @@ description: >
   command line (how smbexec runs each command).
 author: Mohammed Alareimi
 created: 2026-12-21
-modified: 2026-12-21
+modified: 2026-12-30
 attack:
   tactics: [LateralMovement]
   techniques: [T1021.002]
@@ -26,6 +26,8 @@ queries:
   sentinel:
     query: |
       LabWinEvent_CL
+      // Each run reports the hour ending ten minutes before it starts, so late events still count.
+      | where TimeGenerated > now() - 70m and TimeGenerated <= now() - 10m
       | where EventID in (5145, 1, 13)
       | extend ShareName = tostring(EventData.ShareName),
           RelativeTargetName = tostring(EventData.RelativeTargetName),
@@ -56,7 +58,7 @@ queries:
       | extend Who = iff(EventID == 5145, ShareUser, User)
       | project TimeGenerated, Computer, Who, SourceIp, ShareName, RelativeTargetName, CommandLine, TargetObject, Reason
     frequency: 1h
-    period: 1h
+    period: 2h
     trigger: {operator: gt, threshold: 0}
     entities:
       - {type: Host, column: Computer}
@@ -107,5 +109,11 @@ references:
   - https://github.com/fortra/impacket
   - https://redcanary.com/threat-detection-report/techniques/windows-admin-shares/
 changelog:
+  - date: 2026-12-30
+    change: >
+      Late events are no longer missed. The rule looked back exactly as far as it ran, so an
+      event that reached Sentinel after its run had finished was never checked (the live run
+      measured about seven minutes of delay). Each run now looks back two hours and reports
+      the hour that ended ten minutes before it started, so every event is checked once.
   - date: 2026-12-21
     change: Created with four checks. 20 of 20 attack events, 0 of 37 benign.

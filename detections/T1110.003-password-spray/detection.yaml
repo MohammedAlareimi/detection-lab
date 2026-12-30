@@ -13,7 +13,7 @@ description: >
   includes one who did).
 author: Mohammed Alareimi
 created: 2026-12-21
-modified: 2026-12-21
+modified: 2026-12-30
 attack:
   tactics: [CredentialAccess]
   techniques: [T1110.003]
@@ -24,6 +24,10 @@ data_sources:
 queries:
   sentinel:
     query: |
+      // Sentinel runs this every hour over the last two hours. Each run reports only the
+      // ten-minute windows that ended between 70 and 10 minutes before it started, so every
+      // window is judged once, whole, and after late events have arrived.
+      let RunTime = now();
       LabWinEvent_CL
       | where EventID in (4625, 4771)
       | extend TargetUser = tolower(tostring(EventData.TargetUserName)),
@@ -39,11 +43,12 @@ queries:
           FailureCodes = make_set(FailureCode, 5),
           FirstSeen = min(TimeGenerated), LastSeen = max(TimeGenerated)
           by Computer, Window = bin(TimeGenerated, 10m)
+      | where Window + 10m > RunTime - 70m and Window + 10m <= RunTime - 10m
       | where Accounts >= 10
       | extend TimeGenerated = LastSeen
       | project TimeGenerated, Computer, Accounts, Failures, SampleAccounts, SourceIps, SourceWorkstations, FailureCodes, FirstSeen, LastSeen
     frequency: 1h
-    period: 1h
+    period: 2h
     trigger: {operator: gt, threshold: 0}
     entities:
       - {type: Host, column: Computer}
@@ -96,6 +101,13 @@ references:
   - https://github.com/redcanaryco/atomic-red-team/blob/master/atomics/T1110.003/T1110.003.md
   - https://github.com/mvelazc0/PurpleSharp
 changelog:
+  - date: 2026-12-30
+    change: >
+      Late events are no longer missed. The 21 December change made the gap smaller but did
+      not close it: with an hourly run over exactly one hour, an event arriving after its run
+      had finished was still never checked, and a window cut by the edge of a run was counted
+      in two halves. Each run now looks back two hours and judges only whole ten-minute
+      windows that ended at least ten minutes before it started.
   - date: 2026-12-21
     change: >
       Schedule changed from every 10 minutes over 10 minutes to hourly over an hour, after the

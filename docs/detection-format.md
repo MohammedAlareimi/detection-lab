@@ -25,3 +25,4 @@ The same detection is taken through Microsoft Sentinel, then Splunk, then Elasti
 - Fixture files exist (a warning while `draft`, an error after).
 - Dates make sense and the changelog is in order.
 - Entity mapping columns appear in the query.
+- The look-back is at least ten minutes longer than the schedule, and the query uses `now()` to pick the hour it reports, so late events are checked and no event is reported twice.

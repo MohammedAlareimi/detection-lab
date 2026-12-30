@@ -29,6 +29,11 @@ DETECTIONS_DIR = REPO_ROOT / "detections"
 BASE_COLUMNS = {"TimeGenerated", "OriginalTime", "Computer", "Channel", "EventID", "Provider", "EventData"}
 
 
+# How late an event may reach Sentinel and still be checked. About seven minutes was
+# measured in the live run.
+LATE_EVENT_MINUTES = 10
+
+
 @dataclass
 class Result:
     path: Path
@@ -70,6 +75,7 @@ def validate_file(path: Path, repo_root: Path = REPO_ROOT) -> Result:
     _check_tests(doc, result, repo_root)
     _check_dates(doc, result)
     _check_entities(doc, result)
+    _check_schedule(doc, result)
     return result
 
 
@@ -129,6 +135,23 @@ def _check_entities(doc: dict, result: Result) -> None:
         column = entity["column"]
         if column not in BASE_COLUMNS and column not in sentinel["query"]:
             result.warnings.append(f"entity column '{column}' doesn't appear in the query")
+
+
+def _minutes(value: str) -> int:
+    return int(value[:-1]) * {"m": 1, "h": 60, "d": 1440}[value[-1]]
+
+
+def _check_schedule(doc: dict, result: Result) -> None:
+    """A rule that looks back only as far as it runs misses events that arrive late."""
+    sentinel = doc["queries"].get("sentinel")
+    if not sentinel or doc["status"] in ("draft", "rejected"):
+        return
+    if _minutes(sentinel["period"]) < _minutes(sentinel["frequency"]) + LATE_EVENT_MINUTES:
+        result.errors.append(
+            f"period {sentinel['period']} must be at least {LATE_EVENT_MINUTES} minutes longer than "
+            f"frequency {sentinel['frequency']}, or events that arrive late are never checked")
+    if "now()" not in sentinel["query"]:
+        result.errors.append("the query must use now() to pick the hour it reports, or overlapping runs alert twice")
 
 
 def find_detection_files(root: Path = DETECTIONS_DIR, include_templates: bool = False) -> list[Path]:

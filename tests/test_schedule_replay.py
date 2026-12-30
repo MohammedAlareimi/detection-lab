@@ -51,3 +51,9 @@ def test_scheduled_wrap_limits_the_window_and_fixes_now():
 
 def test_plain_wrap_is_unchanged():
     assert wrap_query("fx", "LabWinEvent_CL | take 1;") == "let LabWinEvent_CL = ['fx'];\nLabWinEvent_CL | take 1\n| count"
+
+
+def test_events_that_have_not_arrived_are_hidden_from_a_run():
+    q = wrap_query("fx", "LabWinEvent_CL", datetime(2024, 2, 1, 22, tzinfo=UTC), timedelta(hours=2),
+                   delay=timedelta(minutes=9))
+    assert "TimeGenerated <= datetime(2024-02-01T21:51:00.000000Z)" in q

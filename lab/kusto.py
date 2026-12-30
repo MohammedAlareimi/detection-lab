@@ -80,20 +80,23 @@ def _kql_datetime(value: datetime) -> str:
 
 
 def wrap_query(table: str, detection_query: str, run_time: datetime | None = None,
-               period: timedelta | None = None, source_table: str = cloud.WINDOWS_TABLE) -> str:
+               period: timedelta | None = None, source_table: str = cloud.WINDOWS_TABLE,
+               delay: timedelta = timedelta(0)) -> str:
     """Point the detection at a fixture table instead of the real table, and count results.
 
     `source_table` is the table the query reads (LabWinEvent_CL, AWSCloudTrail, SigninLogs).
 
     With `run_time` and `period`, behave like one scheduled run in Sentinel: the table only
     holds events from the rule's look-back window, and now() is that run's start time.
+    `delay` is how long every event took to reach the table: events that had not arrived
+    when the run started are hidden from it.
     """
     query = detection_query.rstrip().rstrip(";")
     source = f"['{table}']"
     if run_time is not None:
         start = run_time - period
         source += (f" | where TimeGenerated > {_kql_datetime(start)}"
-                   f" and TimeGenerated <= {_kql_datetime(run_time)}")
+                   f" and TimeGenerated <= {_kql_datetime(run_time - delay)}")
         query = query.replace("now()", _kql_datetime(run_time))
     return f"let {source_table} = {source};\n{query}\n| count"
 
@@ -152,6 +155,7 @@ class Emulator:
         return name
 
     def count(self, table: str, detection_query: str, run_time: datetime | None = None,
-              period: timedelta | None = None, source_table: str = cloud.WINDOWS_TABLE) -> int:
-        rows = self.query(wrap_query(table, detection_query, run_time, period, source_table))
+              period: timedelta | None = None, source_table: str = cloud.WINDOWS_TABLE,
+              delay: timedelta = timedelta(0)) -> int:
+        rows = self.query(wrap_query(table, detection_query, run_time, period, source_table, delay))
         return int(rows[0][0])

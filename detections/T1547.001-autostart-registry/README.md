@@ -34,6 +34,7 @@ It raises an alert if any of these is true:
 **A detail from the data.** BootExecute is a multi-string value. Sysmon only records the actual content for some value types and shows multi-string writes as `Binary Data`. So for BootExecute the rule cannot see *what* was added, only that something changed, which is why it alerts on any change there.
 
 **The query, piece by piece.**
+- `now() - 70m` to `now() - 10m` gives each hourly run its own hour, ending ten minutes before the run starts. Those hours tile the timeline, so an event that takes a few minutes to reach Sentinel is still checked, and checked once.
 - `RunKey` uses `\\CurrentVersion\\(Run|...)\\` with a backslash at each end, so it matches values *inside* the Run key but not a key that merely starts with "Run" (such as `RunMRU`, the Run dialog's history).
 - `CriticalKey` ends with `$`, so `\Winlogon\Shell` matches but `\Winlogon\GPExtensions\...` does not. The normal data contains exactly such a Group Policy write under Winlogon, and this is what keeps it quiet.
 - `ScriptWriter` checks `Image`, the program that set the value. `SuspiciousValue` checks `Details`, the value itself.

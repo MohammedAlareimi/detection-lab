@@ -12,7 +12,7 @@ description: >
   password and crack it offline (Kerberoasting).
 author: Mohammed Alareimi
 created: 2026-12-21
-modified: 2026-12-21
+modified: 2026-12-30
 attack:
   tactics: [Persistence, PrivilegeEscalation]
   techniques: [T1098]
@@ -31,6 +31,8 @@ queries:
           "Remote Desktop Users", "Remote Management Users", "DnsAdmins",
           "Group Policy Creator Owners"]);
       LabWinEvent_CL
+      // Each run reports the hour ending ten minutes before it starts, so late events still count.
+      | where TimeGenerated > now() - 70m and TimeGenerated <= now() - 10m
       | where EventID in (4728, 4732, 4756, 4657, 4794, 5136)
       | extend Group = tostring(EventData.TargetUserName),
           MemberSid = tostring(EventData.MemberSid),
@@ -63,7 +65,7 @@ queries:
           strcat("SPN added to a user account: ", tostring(EventData.AttributeValue)))
       | project TimeGenerated, Computer, Actor, Target, Reason
     frequency: 1h
-    period: 1h
+    period: 2h
     trigger: {operator: gt, threshold: 0}
     entities:
       - {type: Host, column: Computer}
@@ -111,5 +113,11 @@ references:
   - https://adsecurity.org/?p=1785
   - https://github.com/redcanaryco/atomic-red-team/blob/master/atomics/T1098/T1098.md
 changelog:
+  - date: 2026-12-30
+    change: >
+      Late events are no longer missed. The rule looked back exactly as far as it ran, so an
+      event that reached Sentinel after its run had finished was never checked (the live run
+      measured about seven minutes of delay). Each run now looks back two hours and reports
+      the hour that ended ten minutes before it started, so every event is checked once.
   - date: 2026-12-21
     change: Created with three checks. 7 of 7 attack events, 0 of 43 benign.

@@ -31,14 +31,15 @@ The machine being attacked doesn't change, so that is what the rule counts on. T
 - `dcount(TargetUser)` counts *distinct* accounts. This is the heart of the rule.
 - `make_set(..., 10)` keeps up to ten examples of each so the alert is readable without running another query.
 - `bin(TimeGenerated, 10m)` puts each event into a fixed ten-minute window.
-- The rule runs every hour over the last hour; `bin` still counts in ten-minute buckets inside that hour. It first ran every ten minutes over ten minutes, but the first live replay into Sentinel showed events taking about seven minutes to arrive. With a window that short, events that arrive late fall between two runs and are never checked. A longer look-back with the same buckets keeps the logic and survives the delay.
+- **Each window is judged once, whole, and late.** The rule runs every hour over the last two hours. Each run reports only the ten-minute windows that ended between 70 and 10 minutes before it started. Those tile the timeline, so no spray is reported twice and events have ten minutes to arrive.
+- This took two attempts. The rule first ran every ten minutes over ten minutes, and the first live replay showed events taking about seven minutes to arrive, so events from the last minutes of a window could be missed. Moving to hourly over an hour made the gap smaller but did not close it: Sentinel starts a run five minutes after its scheduled time, so anything slower than that near the end of the hour was still skipped. CI now replays the schedule with every event arriving nine minutes late and checks that all seven sprays are still found.
 
 ## Blind spots and assumptions
 - **Slow sprays.** An attacker who tries five accounts every ten minutes never reaches ten in a window. A second copy of this rule over 24 hours with a higher threshold catches the slow version.
 - **Spreading the spray.** A few accounts against each of many machines stays under the threshold everywhere. Counting accounts per source IP across the whole estate is the complement, when the source address is visible.
 - **Cloud identity.** Sprays against Entra ID, Okta or Microsoft 365 never touch Windows logs. [DL-0010](../T1110.003-entra-password-spray/) covers Entra ID sign-ins.
 - **Window edges.** The ten-minute buckets are fixed, so a spray that straddles two buckets is split into two halves. The test sprays were short enough not to.
-- **Alert delay.** Running hourly means a spray can take up to an hour (plus ingestion time) to alert. Running every 10 minutes over the last 20 would be faster but can alert twice on the same spray; for a medium-severity rule the hourly schedule is the better trade.
+- **Alert delay.** A spray can take up to about 70 minutes to alert: up to an hour for the next run, plus the ten minutes left for late events. Running more often would shorten that, and is the first thing to change if this were a high-severity rule.
 - **Threshold not tuned against real noise.** See Validation.
 
 ## False positives

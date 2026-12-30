@@ -3,7 +3,7 @@
     python -m lab ingest T1003.001 --endpoint <url> --rule <immutable id> [--benign] [--dry-run]
 
 Azure rejects events whose TimeGenerated is more than two days old, and an analytics rule
-only looks back over its query period (an hour for most of these rules). So timestamps are
+only looks back over its query period (two or three hours for these rules). So timestamps are
 moved to just before now:
 
 - Events are split into bursts wherever there is a gap of more than 30 minutes.
@@ -16,7 +16,8 @@ Because bursts are packed together, rules that count events per ten-minute windo
 password spray rule) can merge several runs into one alert. That is expected: exact alert
 counts are proven in CI against the original timestamps; the replay proves the rules
 deploy, run on real Sentinel and raise incidents. Replay first, then deploy the rules:
-Sentinel runs a new rule straight away, over its look-back window.
+Sentinel runs a new rule straight away. Each run only reports the hour that ended ten
+minutes earlier, so replayed events may wait for the next hourly run.
 """
 
 from __future__ import annotations

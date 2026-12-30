@@ -93,3 +93,13 @@ def test_duplicate_ids_are_caught(tmp_path):
     results = [validate.validate_file(p, repo_root=tmp_path) for p in (a, b)]
     validate.check_unique_ids(results)
     assert any("already used" in e for e in results[1].errors)
+
+
+def test_a_look_back_no_longer_than_the_schedule_is_rejected(tmp_path):
+    errors = errors_for(tmp_path, changes={"queries.sentinel.period": "1h"})
+    assert any("arrive late" in e for e in errors), errors
+
+
+def test_a_query_that_does_not_pick_its_hour_is_rejected(tmp_path):
+    errors = errors_for(tmp_path, changes={"queries.sentinel.query": "LabWinEvent_CL | where EventID == 10"})
+    assert any("alert twice" in e for e in errors), errors

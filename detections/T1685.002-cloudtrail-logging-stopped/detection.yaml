@@ -12,7 +12,7 @@ description: >
   to narrow it, to prove the rule tells them apart.
 author: Mohammed Alareimi
 created: 2026-12-21
-modified: 2026-12-22
+modified: 2026-12-30
 attack:
   tactics: [DefenseImpairment]
   techniques: [T1685.002]
@@ -25,6 +25,8 @@ queries:
     query: |
       // StopLogging pauses a trail; DeleteTrail removes it. Either one stops the audit record.
       AWSCloudTrail
+      // Each run reports the hour ending ten minutes before it starts, so late events still count.
+      | where TimeGenerated > now() - 70m and TimeGenerated <= now() - 10m
       | where EventSource == "cloudtrail.amazonaws.com"
       | where EventName in ("StopLogging", "DeleteTrail")
       | extend Trail = tostring(parse_json(RequestParameters).name),
@@ -32,7 +34,7 @@ queries:
       | project TimeGenerated, EventName, Trail, Outcome, UserIdentityArn, UserIdentityType,
           SourceIpAddress, UserAgent, AWSRegion, RecipientAccountId
     frequency: 1h
-    period: 1h
+    period: 2h
     trigger: {operator: gt, threshold: 0}
     entities:
       - {type: Account, column: UserIdentityArn}
@@ -82,6 +84,12 @@ references:
   - https://stratus-red-team.cloud/attack-techniques/AWS/aws.defense-evasion.cloudtrail-stop/
   - https://github.com/redcanaryco/atomic-red-team/blob/master/atomics/T1562.008/T1562.008.md
 changelog:
+  - date: 2026-12-30
+    change: >
+      Late events are no longer missed. The rule looked back exactly as far as it ran, so an
+      event that reached Sentinel after its run had finished was never checked (the live run
+      measured about seven minutes of delay). Each run now looks back two hours and reports
+      the hour that ended ten minutes before it started, so every event is checked once.
   - date: 2026-12-22
     change: Remapped to ATT&CK v19, T1685.002 Disable or Modify Cloud Log (Defense Impairment), which revoked T1562.008 (Defense Evasion). Logic and tests unchanged.
   - date: 2026-12-21

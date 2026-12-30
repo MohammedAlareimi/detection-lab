@@ -34,6 +34,7 @@ Normal processes in the test data never have either of these in their stack. Lay
 **The query, line by line.**
 ```kusto
 LabWinEvent_CL
+| where TimeGenerated > now() - 70m and TimeGenerated <= now() - 10m   // this run's own hour
 | where EventID == 10                                    // Sysmon: one process opened another
 | where TargetImage endswith @"\lsass.exe"               // ...and the one being opened is LSASS
 | extend OddLocation = not(SourceImage startswith @"C:\Windows\System32\"
@@ -45,6 +46,7 @@ LabWinEvent_CL
 | extend Reason = case(...)                              // tell the analyst which layer fired
 | project TimeGenerated, Computer, SourceImage, TargetImage, GrantedAccess, CallTrace, Reason
 ```
+- `now() - 70m` to `now() - 10m` gives each hourly run its own hour, ending ten minutes before the run starts. Those hours tile the timeline, so an event that takes a few minutes to reach Sentinel is still checked, and checked once.
 - `@"..."` is a verbatim string, so backslashes don't need escaping.
 - `startswith`, `endswith`, `has_any` and `contains` ignore case in KQL. Windows paths are not case sensitive (the normal data has `system32`, the attack data `System32`), so this matters.
 - `has_any` matches whole terms, which is faster than `contains` on large tables. `contains` is used for `UNKNOWN` because it appears inside longer text such as `UNKNOWN(00007FF...)`.
