@@ -56,7 +56,7 @@ Use `deployRules=false` here. Deployments are incremental, so the rules already 
 
 ## Proof it works
 
-In the first live run (21 December 2026), Sentinel created eight incidents, one per detection. The playbook commented on and tagged all eight within about 15 seconds of creation, and moved the three High severity incidents to Active. See [`docs/evidence/`](../../../docs/evidence/README.md).
+On 21 December 2026 the playbook was deployed after the first live run of the rules. The next batch of eight incidents, one per detection (numbers 51 to 58), went through it: it commented on and tagged all eight within about 15 seconds of creation, and moved the three High severity incidents to Active. See [`docs/evidence/`](../../../docs/evidence/README.md).
 
 ## Limits
 

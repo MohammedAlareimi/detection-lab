@@ -1,5 +1,7 @@
 # detection-lab
 
+[![CI](https://github.com/MohammedAlareimi/detection-lab/actions/workflows/ci.yml/badge.svg)](https://github.com/MohammedAlareimi/detection-lab/actions/workflows/ci.yml)
+
 SIEM engineering, done the way a production team would do it. This lab has ten MITRE ATT&CK detections written as code, across Windows endpoints, AWS and Entra ID. Every pull request tests each one against public attack data and normal activity. Bicep deploys them to Microsoft Sentinel, where the Windows rules have fired on replayed attacks, and a SOAR playbook triages every incident they raise.
 
 **Status:** Phase 1 (Microsoft Sentinel) was run end to end in a live workspace in December 2026. That workspace has since been taken down; the evidence is kept in [docs/evidence](docs/evidence/README.md), and the whole environment can be rebuilt from [infra/sentinel](infra/sentinel/README.md). Splunk and Elastic versions of the same detections come next.
