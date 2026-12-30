@@ -7,7 +7,7 @@ description: >
   program to ADMIN$, start it as a service, and read the output back. This rule watches
   the target machine for four traces of that: a file written to an admin share (Security
   Event ID 5145 with write access), a named pipe used by PsExec-style tools on IPC$, a
-  command whose output is redirected to \\127.0.0.1\ADMIN$\__ or C$\__ (how Impacket's
+  command whose output is redirected to a file named __ on ADMIN$ or C$ (how Impacket's
   smbexec and wmiexec return results), and a service whose ImagePath is a cmd.exe
   command line (how smbexec runs each command).
 author: Mohammed Alareimi
@@ -42,9 +42,10 @@ queries:
       // 2. Named pipes used by PsExec and its look-alikes.
       | extend RemoteExecPipe = EventID == 5145 and ShareName endswith "IPC$"
           and RelativeTargetName matches regex @"(?i)^(psexesvc|remcom|paexec|csexec)"
-      // 3. Impacket returns output through a file on the target's own admin share, addressed as 127.0.0.1.
+      // 3. Impacket returns output through a file starting with __ on the target's own admin share.
+      //    wmiexec addresses it as 127.0.0.1; newer smbexec versions use the computer name.
       | extend ImpacketOutput = EventID == 1
-          and CommandLine matches regex @"(?i)\\\\127\.0\.0\.1\\(admin|[a-z])\$\\__"
+          and CommandLine matches regex @"(?i)>\s*\\\\[^\\\s]+\\(admin|[a-z])\$\\__"
       // 4. A service whose program is a cmd.exe command line (Impacket smbexec creates one per command).
       | extend CmdLineService = EventID == 13
           and TargetObject matches regex @"(?i)\\Services\\[^\\]+\\ImagePath$"
@@ -109,6 +110,11 @@ references:
   - https://github.com/fortra/impacket
   - https://redcanary.com/threat-detection-report/techniques/windows-admin-shares/
 changelog:
+  - date: 2026-12-30
+    change: >
+      The Impacket output check no longer depends on 127.0.0.1. Current versions of smbexec
+      write to the computer's own name instead, so the old pattern missed them (the service
+      check still caught them).
   - date: 2026-12-30
     change: >
       Late events are no longer missed. The rule looked back exactly as far as it ran, so an

@@ -13,7 +13,7 @@ MITRE ATT&CK: Credential Access (TA0006), [OS Credential Dumping: LSASS Memory (
 ## Strategy abstract
 Sysmon logs Event ID 10 every time one process opens another. The rule takes the events where the target is `lsass.exe` and raises an alert if either of these is true:
 
-1. **Unusual location.** The process opening LSASS runs from outside `C:\Windows\System32`, `C:\Windows\SysWOW64` and `C:\Program Files`.
+1. **Unusual location.** The process opening LSASS runs from outside `C:\Windows\System32`, `C:\Windows\SysWOW64` and `C:\Program Files`. The one exception is Microsoft Defender's engine, which runs from its own folder under `C:\ProgramData`.
 2. **Dump call stack.** The call stack shows LSASS being read through `dbghelp.dll`, `dbgcore.dll` or `comsvcs.dll`, or from code with no file on disk behind it (`UNKNOWN`).
 
 ## Technical context
@@ -39,7 +39,9 @@ LabWinEvent_CL
 | where TargetImage endswith @"\lsass.exe"               // ...and the one being opened is LSASS
 | extend OddLocation = not(SourceImage startswith @"C:\Windows\System32\"
     or SourceImage startswith @"C:\Windows\SysWOW64\"
-    or SourceImage startswith @"C:\Program Files")       // Layer 1: true if it runs from anywhere else
+    or SourceImage startswith @"C:\Program Files"
+    or (SourceImage startswith @"C:\ProgramData\Microsoft\Windows Defender\Platform\"
+        and SourceImage endswith @"\MsMpEng.exe"))       // Layer 1: true if it runs from anywhere else
 | extend DumpCallTrace = CallTrace has_any ("dbghelp.dll", "dbgcore.dll", "comsvcs.dll")
     or CallTrace contains "UNKNOWN"                      // Layer 2: dump DLL or fileless code in the stack
 | where OddLocation or DumpCallTrace                     // alert on either
@@ -53,13 +55,15 @@ LabWinEvent_CL
 - `Reason` saves the analyst from working out which layer fired.
 
 ## Blind spots and assumptions
+- **No security agent in the test data.** The 225 normal events come from Windows system processes only, so how quiet the rule is next to an EDR agent is reasoned, not measured. .NET programs can also show `UNKNOWN` in the call stack, because their code is compiled in memory. Expect some tuning on a real estate.
 - **A tool in a trusted folder that avoids the dump DLLs.** If an attacker copies their tool into Program Files and reads memory with direct system calls, neither layer fires. The fix is an allowlist of the processes that normally open LSASS in a given estate, alerting on anything else that asks for read access. That list depends on the environment (which EDR, which backup agent), so it is the documented next step, not something guessed here.
 - **Telemetry.** The rule needs Sysmon Event ID 10 configured to log access to `lsass.exe`, including `CallTrace`. No event, no alert.
 - **Other ways to get credentials.** Copying an existing dump file, stealing the SAM hive or `NTDS.dit`, or using the Windows credential APIs never opens LSASS. Those are separate techniques (T1003.002, T1003.003, T1555) and need their own rules.
 - **Protection controls.** Running LSASS as a protected process (RunAsPPL) and Credential Guard stop many of these tools from working. The rule still records the attempt, but it does not replace those controls.
 
 ## False positives
-- **Security and backup agents** (EDR, antivirus, backup software) open LSASS as part of their job. Most install under Program Files, so layer 1 ignores them. If one lives elsewhere, or deliberately dumps LSASS, exclude it by full path and code-signing publisher. Never exclude by file name alone: an attacker can name their tool anything.
+- **Microsoft Defender.** Its engine, `MsMpEng.exe`, opens LSASS and runs from `C:\ProgramData\Microsoft\Windows Defender\Platform`, so a rule that only trusts Program Files flags it on ordinary Windows machines. This rule trusts that one file name in that one folder, and nothing else under ProgramData.
+- **Other security and backup agents** (EDR, antivirus, backup software) open LSASS as part of their job. Most install under Program Files, so layer 1 ignores them. If one lives elsewhere, or deliberately dumps LSASS, exclude it by full path and code-signing publisher. Never exclude by file name alone: an attacker can name their tool anything.
 - **Crash dumps.** An administrator debugging a crash, or Windows Error Reporting, can dump LSASS with `dbghelp.dll`. Rare, and worth a look when it happens.
 
 ## Validation

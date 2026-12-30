@@ -85,6 +85,11 @@ blind_spots:
     threshold on every one. Grouping by source IP across the whole estate is the
     complement, when the source is visible.
   - >
+    Two kinds of failure on a domain controller are not counted: NTLM checks (4776), which
+    show a spray against many member machines in one place, and Kerberos requests for user
+    names that don't exist (4768 with result 0x6), which show an attacker guessing names.
+    The public data has no example of either to test with.
+  - >
     Sprays against cloud identity (Entra ID, Okta, Microsoft 365) never touch these
     Windows logs. They need the same idea applied to the cloud sign-in logs.
   - >

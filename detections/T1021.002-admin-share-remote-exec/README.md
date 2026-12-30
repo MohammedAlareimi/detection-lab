@@ -17,7 +17,7 @@ Every Windows machine has hidden shares: `ADMIN$` (the Windows folder), `C$` (th
 |---|---|---|
 | 1. File written to an admin share | Security 5145 | Write access (`%%4417`, WriteData) to `ADMIN$` or `C$` |
 | 2. PsExec-style pipe | Security 5145 | A pipe on `IPC$` named `PSEXESVC`, `RemCom`, `PAExec` or `csexec` |
-| 3. Impacket output file | Sysmon 1 | A command writing its output to `\\127.0.0.1\ADMIN$\__<number>` or `C$\__output` |
+| 3. Impacket output file | Sysmon 1 | A command writing its output to a file starting with `__` on `ADMIN$` or `C$`, such as `\\127.0.0.1\ADMIN$\__<number>` |
 | 4. Impacket service | Sysmon 13 | A service `ImagePath` that is a `cmd.exe /Q /c ...` command line |
 
 ## Technical context
@@ -31,7 +31,7 @@ Each of those writes and pipe opens is a 5145 event.
 
 **How Impacket does it differently.** Impacket's `smbexec` doesn't copy a program. It creates a service whose "program" is a command line, `%COMSPEC% /Q /c echo <command> ^> \\127.0.0.1\C$\__output ...`, so each command you type becomes a new service. `wmiexec` starts commands through WMI instead but returns the output the same way: `cmd.exe /Q /c <command> 1> \\127.0.0.1\ADMIN$\__<timestamp> 2>&1`. The attacker's machine then reads that file over SMB.
 
-**Why `\\127.0.0.1` is such a good tell.** The command runs *on* the target, so to write into its own admin share it addresses itself as `127.0.0.1`. Ordinary software has no reason to write files to its own machine through a network share path. This one pattern catches both Impacket modes.
+**Why the output path is such a good tell.** The command runs *on* the target, so to write into its own admin share it has to address itself over the network. Ordinary software has no reason to write files to its own machine that way. `wmiexec`, and the `smbexec` in the test data, use `127.0.0.1`. Current versions of `smbexec` use the computer's own name instead (`\\<computer>\C$\__output_<random letters>`), so the rule matches any host name, and relies on the redirect (`>`), the admin share and the leading `__`. This one pattern catches both Impacket modes, old and new.
 
 **Why IPC$ writes are not flagged on their own.** Named pipes are opened read-write, so ordinary IPC$ traffic shows write access too. In the normal data, the domain controller's own machine account opens the `lsarpc` pipe twelve times with write rights. Only pipe *names* used by remote execution tools are flagged.
 
@@ -63,6 +63,8 @@ Tested automatically on every pull request. CI loads the fixtures into the Kusto
 |---|---|---|---|
 | Attack | [PsExec and Impacket](../../fixtures/T1021.002/manifest.yaml): 8 writes to `ADMIN$` (`PSEXESVC.exe`, key file, `cmd.exe`, output file), 4 PsExec pipes on `IPC$`, 7 Impacket commands with output to `\\127.0.0.1\...\__`, 1 smbexec service | 20 | 20 |
 | Normal | 37 share events from the domain controller's machine account: Group Policy reads from `SYSVOL`, and the `lsarpc` pipe on `IPC$` with write access | 0 | 0 |
+
+The public data has no run of the newer `smbexec`, so that form is checked with a hand-written event in [`tests/test_edge_cases_kql.py`](../../tests/test_edge_cases_kql.py).
 
 **Honest limit of this test:** the normal data has no software deployment tool writing to `ADMIN$`, which is the main false positive in a real estate. That is reasoned in the section above, not proven here.
 

@@ -15,7 +15,7 @@ created: 2026-12-21
 modified: 2026-12-30
 attack:
   tactics: [Persistence, PrivilegeEscalation]
-  techniques: [T1547.001]
+  techniques: [T1547.001, T1547.004]
 severity: Medium
 data_sources:
   - table: LabWinEvent_CL
@@ -91,11 +91,16 @@ blind_spots:
     behaviour is reasoned rather than proven here.
 references:
   - https://attack.mitre.org/techniques/T1547/001/
+  - https://attack.mitre.org/techniques/T1547/004/
   - https://learn.microsoft.com/en-us/sysinternals/downloads/sysmon
   - https://github.com/redcanaryco/atomic-red-team/blob/master/atomics/T1547.001/T1547.001.md
   - https://github.com/SigmaHQ/sigma/blob/master/rules/windows/registry/registry_set/registry_set_asep_reg_keys_modification_currentversion.yml
   - https://github.com/SigmaHQ/sigma/blob/master/rules/windows/registry/registry_set/registry_set_susp_run_key_img_folder.yml
 changelog:
+  - date: 2026-12-30
+    change: >
+      Added T1547.004 (Winlogon Helper DLL), the technique ATT&CK files Winlogon Shell and
+      Userinit under. The rule already covered them; only the mapping was missing.
   - date: 2026-12-30
     change: >
       Late events are no longer missed. The rule looked back exactly as far as it ran, so an

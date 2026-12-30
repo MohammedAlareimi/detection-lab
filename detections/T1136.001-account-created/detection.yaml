@@ -13,7 +13,7 @@ description: >
   added to an administrative group within an hour of being created.
 author: Mohammed Alareimi
 created: 2026-12-21
-modified: 2026-12-21
+modified: 2026-12-30
 attack:
   tactics: [Persistence]
   techniques: [T1136.001, T1136.002]
@@ -41,8 +41,9 @@ queries:
               NewAccountDomain = tostring(EventData.TargetDomainName),
               NewAccountSid = tostring(EventData.TargetSid),
               CreatedBy = strcat(tostring(EventData.SubjectDomainName), @"\", tostring(EventData.SubjectUserName))
-          // A local account's "domain" is the machine's own name.
-          | extend LocalAccount = toupper(NewAccountDomain) == toupper(tostring(split(Computer, ".")[0]))
+          // A local account's "domain" is the machine's own name, in its NetBIOS form: the
+          // first 15 characters of the host name.
+          | extend LocalAccount = toupper(NewAccountDomain) == toupper(substring(tostring(split(Computer, ".")[0]), 0, 15))
           | project CreatedTime = TimeGenerated, Computer, NewAccount, NewAccountDomain, NewAccountSid, CreatedBy, LocalAccount;
       let AddedToPrivilegedGroup = LabWinEvent_CL
           | where EventID in (4728, 4732, 4756)
@@ -112,8 +113,10 @@ references:
   - https://learn.microsoft.com/en-us/previous-versions/windows/it-pro/windows-10/security/threat-protection/auditing/event-4732
   - https://github.com/redcanaryco/atomic-red-team/blob/master/atomics/T1136.001/T1136.001.md
 changelog:
-  - date: 2026-12-21
-    change: Created. 3 of 3 attack account creations, 0 alerts on domain set-up and domain join.
+  - date: 2026-12-30
+    change: >
+      Local accounts are now recognised on machines with names longer than 15 characters.
+      Windows records the short NetBIOS name there, which never equalled the full host name.
   - date: 2026-12-21
     change: >
       Report each account exactly once. The rule had looked back two hours while running
@@ -122,3 +125,5 @@ changelog:
       room for the seven-minute ingestion delay seen in the live run. Look-back is three
       hours so the full hour after an account is created is always visible. CI now replays
       Sentinel's hourly schedule over the fixtures to prove one alert per account.
+  - date: 2026-12-21
+    change: Created. 3 of 3 attack account creations, 0 alerts on domain set-up and domain join.

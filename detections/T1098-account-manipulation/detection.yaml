@@ -15,7 +15,7 @@ created: 2026-12-21
 modified: 2026-12-30
 attack:
   tactics: [Persistence, PrivilegeEscalation]
-  techniques: [T1098]
+  techniques: [T1098, T1098.007]
 severity: High
 data_sources:
   - table: LabWinEvent_CL
@@ -49,7 +49,9 @@ queries:
       | extend DsrmBackdoor = (EventID == 4657 and tostring(EventData.ObjectValueName) =~ "DsrmAdminLogonBehavior")
           or EventID == 4794
       // 3. A service principal name added to a user account (Kerberoasting set-up).
+      //    %%14674 is "value added"; removing one (%%14675) is the clean-up, not the attack.
       | extend SpnOnUser = EventID == 5136
+          and tostring(EventData.OperationType) == "%%14674"
           and tostring(EventData.AttributeLDAPDisplayName) =~ "servicePrincipalName"
           and tostring(EventData.ObjectClass) =~ "user"
       | where PrivilegedGroupAdd or DsrmBackdoor or SpnOnUser
@@ -106,6 +108,7 @@ blind_spots:
     Cloud identity (Entra ID roles, Microsoft 365 admin roles) never writes these events.
 references:
   - https://attack.mitre.org/techniques/T1098/
+  - https://attack.mitre.org/techniques/T1098/007/
   - https://attack.mitre.org/techniques/T1558/003/
   - https://learn.microsoft.com/en-us/previous-versions/windows/it-pro/windows-10/security/threat-protection/auditing/event-4794
   - https://learn.microsoft.com/en-us/previous-versions/windows/it-pro/windows-10/security/threat-protection/auditing/event-5136
@@ -113,6 +116,11 @@ references:
   - https://adsecurity.org/?p=1785
   - https://github.com/redcanaryco/atomic-red-team/blob/master/atomics/T1098/T1098.md
 changelog:
+  - date: 2026-12-30
+    change: >
+      The SPN check now fires only when an SPN is added. It also fired when one was removed,
+      which is what the response steps tell an analyst to do. Added T1098.007 (Additional
+      Local or Domain Groups), the sub-technique for the privileged group check.
   - date: 2026-12-30
     change: >
       Late events are no longer missed. The rule looked back exactly as far as it ran, so an

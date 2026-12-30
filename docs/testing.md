@@ -19,6 +19,8 @@ The [Kusto emulator](https://learn.microsoft.com/azure/data-explorer/kusto-emula
 
    Each test then runs again with every event arriving nine minutes late, hidden from any run that started before it arrived. The live run measured about seven minutes, so the counts must not change. The validator also rejects a rule whose look-back is not at least ten minutes longer than its schedule.
 
+4. **Checks edge cases** (`tests/test_edge_cases_kql.py`). Some cases a rule must get right are not in the public data, such as Microsoft Defender opening LSASS, or a local account on a machine with a long name. These use a few hand-written events, labelled as such, and are kept apart from the fixtures and out of the attack and normal counts.
+
 No Azure account, credentials or secrets are involved, so these tests keep working whether or not a Sentinel workspace exists.
 
 ## What this does not prove

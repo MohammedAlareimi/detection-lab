@@ -43,7 +43,7 @@ jobs:
       - name: Install dependencies
         run: python3 -m pip install -r requirements.txt
       - name: Run detection queries against attack and normal fixtures
-        run: python3 -m pytest -v -rs tests/test_kql_engine.py tests/test_detections_kql.py
+        run: python3 -m pytest -v -rs tests/test_kql_engine.py tests/test_detections_kql.py tests/test_edge_cases_kql.py
       - name: Emulator log (only if something failed)
         if: failure()
         run: docker logs kusto 2>&1 | tail -150

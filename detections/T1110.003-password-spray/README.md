@@ -37,6 +37,7 @@ The machine being attacked doesn't change, so that is what the rule counts on. T
 ## Blind spots and assumptions
 - **Slow sprays.** An attacker who tries five accounts every ten minutes never reaches ten in a window. A second copy of this rule over 24 hours with a higher threshold catches the slow version.
 - **Spreading the spray.** A few accounts against each of many machines stays under the threshold everywhere. Counting accounts per source IP across the whole estate is the complement, when the source address is visible.
+- **Other failures on domain controllers.** NTLM checks (4776) and Kerberos requests for user names that don't exist (4768, result `0x6`) are not counted. The first would show a spray spread across many member machines in one place; the second shows an attacker guessing names. Both are worth adding, but the public data has no example to test them with.
 - **Cloud identity.** Sprays against Entra ID, Okta or Microsoft 365 never touch Windows logs. [DL-0010](../T1110.003-entra-password-spray/) covers Entra ID sign-ins.
 - **Window edges.** The ten-minute buckets are fixed, so a spray that straddles two buckets is split into two halves. The test sprays were short enough not to.
 - **Alert delay.** A spray can take up to about 70 minutes to alert: up to an hour for the next run, plus the ten minutes left for late events. Running more often would shorten that, and is the first thing to change if this were a high-severity rule.

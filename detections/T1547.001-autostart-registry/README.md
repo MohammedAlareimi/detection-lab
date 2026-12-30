@@ -8,7 +8,7 @@ Written in the [Palantir Alerting and Detection Strategy](https://github.com/pal
 Spot a program being set to start automatically at logon or boot through the registry, in the ways attackers do it rather than the way installers do.
 
 ## Categorisation
-MITRE ATT&CK: Persistence (TA0003) and Privilege Escalation (TA0004), [Boot or Logon Autostart Execution: Registry Run Keys / Startup Folder (T1547.001)](https://attack.mitre.org/techniques/T1547/001/).
+MITRE ATT&CK: Persistence (TA0003) and Privilege Escalation (TA0004), [Boot or Logon Autostart Execution: Registry Run Keys / Startup Folder (T1547.001)](https://attack.mitre.org/techniques/T1547/001/), which includes BootExecute, and [Winlogon Helper DLL (T1547.004)](https://attack.mitre.org/techniques/T1547/004/) for the Winlogon Shell and Userinit values.
 
 ## Strategy abstract
 Sysmon Event ID 13 records every registry value that is set, which program set it, and the new value. The rule looks only at the places Windows reads programs to start from:
@@ -59,6 +59,8 @@ Tested automatically on every pull request. CI loads the fixtures into the Kusto
 | Attack | [Atomic Red Team T1547.001](../../fixtures/T1547.001/manifest.yaml): `reg.exe` adding a per-user Run value and a RunOnceEx DLL, PowerShell adding a RunOnce value that downloads and runs a script, and 20 BootExecute changes | 23 | 23 |
 | Normal | 100 other registry events on the same hosts: performance counters, WMI, network profiles, a driver, PowerShell resizing the Sysmon log, and a Group Policy write under the Winlogon key | 0 | 0 |
 
+The public data has no Winlogon Shell or Userinit change, so those are checked with hand-written events in [`tests/test_edge_cases_kql.py`](../../tests/test_edge_cases_kql.py) instead.
+
 **Honest limit of this test:** the public data has no legitimate software adding a Run value, so the claim that installers stay quiet is reasoned from how they behave, not proven by this data set. It is the first thing to check when tuning in a real estate.
 
 The data comes from [Splunk Attack Data](https://github.com/splunk/attack_data) (Apache 2.0).
@@ -75,7 +77,7 @@ Medium. High for any Winlogon or BootExecute change, and for machine-wide (HKLM)
 4. If malicious, export the key (`reg export`) for evidence, remove the value, and find the program and how it got there. For BootExecute or Winlogon changes, check the machine boots cleanly before returning it to the user.
 
 ## Additional resources
-- [MITRE ATT&CK: T1547.001](https://attack.mitre.org/techniques/T1547/001/)
+- [MITRE ATT&CK: T1547.001](https://attack.mitre.org/techniques/T1547/001/) and [T1547.004](https://attack.mitre.org/techniques/T1547/004/)
 - [Microsoft Sysinternals: Sysmon (event types)](https://learn.microsoft.com/en-us/sysinternals/downloads/sysmon)
 - [Atomic Red Team T1547.001 tests](https://github.com/redcanaryco/atomic-red-team/blob/master/atomics/T1547.001/T1547.001.md)
 - SigmaHQ rules: [autostart key changes](https://github.com/SigmaHQ/sigma/blob/master/rules/windows/registry/registry_set/registry_set_asep_reg_keys_modification_currentversion.yml), [Run key pointing at a suspicious folder](https://github.com/SigmaHQ/sigma/blob/master/rules/windows/registry/registry_set/registry_set_susp_run_key_img_folder.yml)

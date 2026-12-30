@@ -13,6 +13,7 @@ tags:
   - attack.persistence
   - attack.privilege-escalation
   - attack.t1547.001
+  - attack.t1547.004
 logsource:
   category: registry_set
   product: windows

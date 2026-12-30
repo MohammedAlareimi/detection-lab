@@ -12,6 +12,7 @@ tags:
   - attack.persistence
   - attack.privilege-escalation
   - attack.t1098
+  - attack.t1098.007
 logsource:
   product: windows
   service: security
@@ -71,6 +72,7 @@ detection:
     EventID: 5136
     AttributeLDAPDisplayName: 'servicePrincipalName'
     ObjectClass: 'user'
+    OperationType: '%%14674'
   condition: 1 of dsrm_* or spn_on_user
 falsepositives:
   - Service accounts given an SPN when an application is installed

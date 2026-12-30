@@ -35,7 +35,9 @@ queries:
       | where TargetImage endswith @"\lsass.exe"
       | extend OddLocation = not(SourceImage startswith @"C:\Windows\System32\"
           or SourceImage startswith @"C:\Windows\SysWOW64\"
-          or SourceImage startswith @"C:\Program Files")
+          or SourceImage startswith @"C:\Program Files"
+          or (SourceImage startswith @"C:\ProgramData\Microsoft\Windows Defender\Platform\"
+              and SourceImage endswith @"\MsMpEng.exe"))
       | extend DumpCallTrace = CallTrace has_any ("dbghelp.dll", "dbgcore.dll", "comsvcs.dll")
           or CallTrace contains "UNKNOWN"
       | where OddLocation or DumpCallTrace
@@ -62,7 +64,10 @@ tests:
     expect: {count: 0}
 false_positives:
   - >
-    Security and backup agents (EDR, antivirus, backup software) open LSASS. Most are
+    Microsoft Defender's own engine (MsMpEng.exe) opens LSASS and runs from ProgramData, not
+    Program Files. Layer 1 trusts that one program in Defender's own platform folder.
+  - >
+    Other security and backup agents (EDR, antivirus, backup software) open LSASS. Most are
     installed under Program Files, so layer 1 ignores them. An agent installed somewhere
     else, or one that takes LSASS dumps on purpose, will fire and should be excluded by
     its full path and signer, never by file name alone.
@@ -70,6 +75,10 @@ false_positives:
     Windows Error Reporting and administrators debugging a crash can create LSASS dumps
     with dbghelp. Rare on servers, and worth investigating when it happens.
 blind_spots:
+  - >
+    The normal test data has no security agent in it, so how quiet the rule is alongside one
+    is reasoned, not measured. .NET programs can also show UNKNOWN in the call stack, because
+    their code is compiled in memory.
   - >
     A tool placed in Program Files or System32 that reads LSASS without the dump DLLs
     (for example with direct system calls) passes both layers. Closing this needs an
@@ -93,6 +102,11 @@ references:
   - https://redcanary.com/threat-detection-report/techniques/lsass-memory/
   - https://github.com/SigmaHQ/sigma/blob/master/rules/windows/process_access/proc_access_win_lsass_dump_comsvcs_dll.yml
 changelog:
+  - date: 2026-12-30
+    change: >
+      Trust Microsoft Defender's engine in its own platform folder. It runs from ProgramData, so
+      layer 1 would have flagged it on ordinary Windows machines. Found in review, not in the
+      test data, which has no Defender activity.
   - date: 2026-12-30
     change: >
       Late events are no longer missed. The rule looked back exactly as far as it ran, so an
