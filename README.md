@@ -54,10 +54,10 @@ Every detection has a write-up in the [Alerting and Detection Strategy](https://
 ## What makes it more than a rule list
 
 - **Detections are tested like code.** CI starts Microsoft's Kusto emulator, loads the fixtures and runs every query. A change that drops a single attack event or flags a single normal one fails the build. See [docs/testing.md](docs/testing.md).
-- **Scheduling is tested, not assumed.** Rules that look back further than they run (DL-0006, DL-0010) report each event in exactly one run, with a ten-minute allowance for late data. CI replays Sentinel's hourly schedule over the fixtures and checks the total, so a rule that would alert twice fails the build.
+- **Scheduling is tested, not assumed.** Every rule looks back further than it runs and reports each event in exactly one run, with a ten-minute allowance for late data. CI replays Sentinel's hourly schedule over the fixtures, once with events on time and once with every event nine minutes late. A rule that would alert twice, or miss a late event, fails the build.
 - **The test data is reproducible.** Fixtures are cut from public datasets by a checked-in manifest, and `scripts/fetch_datasets.py` verifies each source against a SHA-256 checksum. Rebuilding from a fresh download gives byte-identical files.
 - **The infrastructure is code.** One Bicep template creates the custom table, the ingestion endpoint and collection rule, the analytics rules, the playbook, its permissions and the automation rule. Every role is scoped as narrowly as Azure allows: the sender role to the one collection rule, the playbook role to the one workspace.
-- **It was run in the real product, which changed things.** Running live showed events arriving about seven minutes late, so the password spray rule was rescheduled. It also showed that redeploying a rule makes Sentinel run it at once, so playbook deployments now leave the rules alone. Both are written up in the [evidence](docs/evidence/README.md).
+- **It was run in the real product, which changed things.** Running live showed events arriving about seven minutes late, which a rule that looks back only as far as it runs will miss. The first fix, on the password spray rule alone, only made the gap smaller; the second changed the schedule of every rule and added a test for it. The live run also showed that redeploying a rule makes Sentinel run it at once, so playbook deployments now leave the rules alone. Both are written up in the [evidence](docs/evidence/README.md).
 - **Response is automated, not just detection.** The playbook uses a managed identity, holds one least-privilege role and never overwrites an analyst's change.
 
 ## Honest limits
@@ -65,6 +65,7 @@ Every detection has a write-up in the [Alerting and Detection Strategy](https://
 - **Lab data, not an estate.** The fixtures come from public attack simulations (Splunk's attack_data, built with Atomic Red Team and similar tools). Passing tests show the logic works on that data. They do not prove it catches every variant, or stays quiet on every real network.
 - **Some normal samples are small.** DL-0006 has 3 normal events and DL-0003 has 13. Those zero false positive results are weaker evidence than DL-0001's 225, and more normal data from a real estate would be needed to trust them in production.
 - **Replayed timestamps.** Azure only accepts recent events, so the replay moves timestamps to just before now. That proves the rules run and raise incidents in Sentinel, but exact alert counts are checked in CI on the original timestamps, not in the live run.
+- **The rules have changed since the live run.** On 30 December 2026, after the workspace was taken down, the schedules were corrected so late events are not missed. The current versions are tested in CI but have not run in a live workspace.
 - **Cloud rules are tested, not live.** DL-0009 and DL-0010 read Sentinel's `AWSCloudTrail` and `SigninLogs` tables. The lab workspace had no AWS or Entra connector, so they run in CI against fixtures with those tables' columns, and were not part of the live run. Linux is not covered yet.
 
 ## Run it yourself

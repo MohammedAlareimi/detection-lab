@@ -29,6 +29,7 @@ The exception matters as much as the rule. When a machine joins a domain, Window
 **3. SPN on a user account.** A service principal name tells Kerberos which account runs a service. Anyone in the domain can ask for a ticket for any SPN, and the ticket is encrypted with that account's password hash. If the account is a person's (with a person's password), the ticket can be cracked offline. An attacker with write access to a user object can add an SPN to it on purpose, request a ticket, crack it, then remove the SPN. The test data shows `adm/srv1.attackrange.local` being added to a user. Computer accounts get SPNs automatically, so the rule only looks at objects of class `user`.
 
 **The query, piece by piece.**
+- `now() - 70m` to `now() - 10m` gives each hourly run its own hour, ending ten minutes before the run starts. Those hours tile the timeline, so an event that takes a few minutes to reach Sentinel is still checked, and checked once.
 - `let PrivilegedGroups = dynamic([...])` keeps the list in one place, easy to extend with an organisation's own admin groups.
 - `Group in~ (PrivilegedGroups)` compares without case.
 - `not(MemberSid matches regex @"(?i)(\\(domain|enterprise) admins$|-51[29]$)")` drops Domain Admins and Enterprise Admins as *members*, whether Windows recorded the SID (`...-512`) or the name.

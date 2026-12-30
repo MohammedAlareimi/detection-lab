@@ -15,7 +15,7 @@ description: >
   check would trust.
 author: Mohammed Alareimi
 created: 2026-12-21
-modified: 2026-12-21
+modified: 2026-12-30
 attack:
   tactics: [CredentialAccess]
   techniques: [T1003.001]
@@ -29,6 +29,8 @@ queries:
       // Layer 1: LSASS opened by a process running outside the Windows system folders and Program Files.
       // Layer 2: LSASS read through a dump DLL, or from code with no file on disk behind it.
       LabWinEvent_CL
+      // Each run reports the hour ending ten minutes before it starts, so late events still count.
+      | where TimeGenerated > now() - 70m and TimeGenerated <= now() - 10m
       | where EventID == 10
       | where TargetImage endswith @"\lsass.exe"
       | extend OddLocation = not(SourceImage startswith @"C:\Windows\System32\"
@@ -42,7 +44,7 @@ queries:
           "Dump call stack")
       | project TimeGenerated, Computer, SourceImage, TargetImage, GrantedAccess, CallTrace, Reason
     frequency: 1h
-    period: 1h
+    period: 2h
     trigger: {operator: gt, threshold: 0}
     entities:
       - {type: Host, column: Computer}
@@ -91,5 +93,11 @@ references:
   - https://redcanary.com/threat-detection-report/techniques/lsass-memory/
   - https://github.com/SigmaHQ/sigma/blob/master/rules/windows/process_access/proc_access_win_lsass_dump_comsvcs_dll.yml
 changelog:
+  - date: 2026-12-30
+    change: >
+      Late events are no longer missed. The rule looked back exactly as far as it ran, so an
+      event that reached Sentinel after its run had finished was never checked (the live run
+      measured about seven minutes of delay). Each run now looks back two hours and reports
+      the hour that ended ten minutes before it started, so every event is checked once.
   - date: 2026-12-21
     change: Created with two layers (unusual location, dump call stack). 52 of 52 attack events, 0 of 225 benign.

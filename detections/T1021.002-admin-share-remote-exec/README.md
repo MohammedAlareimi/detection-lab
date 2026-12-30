@@ -38,6 +38,7 @@ Each of those writes and pipe opens is a 5145 event.
 **Reading the access list.** Event 5145 lists the rights requested. Microsoft's reference gives `%%4417` as the code for WriteData, which for a file is the right to write to it and for a folder the right to create a file in it. That is the one the rule checks.
 
 **The query, piece by piece.**
+- `now() - 70m` to `now() - 10m` gives each hourly run its own hour, ending ten minutes before the run starts. Those hours tile the timeline, so an event that takes a few minutes to reach Sentinel is still checked, and checked once.
 - `ShareName matches regex @"(?i)\\(admin|[a-z])\$$"` matches `\\*\ADMIN$` and any single-letter drive share like `\\*\C$`, but not `IPC$` or `SYSVOL`.
 - Four true/false columns, one per check, then `where` any of them.
 - `case(...)` writes a `Reason` an analyst can read without knowing the rule, including the file name written.

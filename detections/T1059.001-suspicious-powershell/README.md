@@ -36,6 +36,7 @@ Read it as: a space, then `-` or `/`, then any switch starting with `e`, then a 
 **Why the PowerShell v2 check matters.** Since PowerShell 5, Windows records the code PowerShell actually runs (Script Block Logging) and lets antivirus inspect it (AMSI). Version 2 has neither. If the old engine is still installed, `powershell -version 2` switches both off for that session, which is why attackers try it and why a defender should care even when the command itself looks harmless.
 
 **The query, piece by piece.**
+- `now() - 70m` to `now() - 10m` gives each hourly run its own hour, ending ten minutes before the run starts. Those hours tile the timeline, so an event that takes a few minutes to reach Sentinel is still checked, and checked once.
 - `extend OriginalFileName = tostring(EventData.OriginalFileName)` reads a field from the full event. Renaming `powershell.exe` to `notepad.exe` changes `Image` but not `OriginalFileName`, which comes from inside the file.
 - `matches regex` uses RE2 syntax. `(?i)` makes it ignore case, `(?is)` also lets `.` cross line breaks (multi-line commands are common in PowerShell).
 - Each behaviour becomes its own true/false column. Keeping them separate makes the rule easy to tune (switch one off) and easy to test.

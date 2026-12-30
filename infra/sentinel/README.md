@@ -26,7 +26,7 @@ There is no Windows estate here, so events reach Sentinel by replaying the test 
 1. **What-if.** `az deployment group what-if` shows exactly what would be created or changed. Nothing is created.
 2. **Deploy infrastructure** (`deployRules=false`): table, endpoint, collection rule, role assignment.
 3. **Replay** the attack samples into the table.
-4. **Deploy the analytics rules** (`deployRules=true`). Sentinel runs a new rule straight away over its look-back window, so they pick up the replayed events.
+4. **Deploy the analytics rules** (`deployRules=true`). Sentinel runs a new rule straight away, but each run only reports the hour that ended ten minutes earlier, so replayed events can take until the next hourly run to raise an incident.
 
 ```
 az deployment group what-if -g <resource-group> -f infra/sentinel/main.bicep -p ingestionPrincipalId=<object id>

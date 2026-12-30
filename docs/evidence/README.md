@@ -18,7 +18,7 @@ All eight detections were deployed to a Microsoft Sentinel workspace from [`infr
 ![Eight Sentinel incidents, one per detection](sentinel-incidents-2026-12-21.png)
 
 ## What the live run changed
-The replay showed events taking about seven minutes to arrive. DL-0005 (password spray) had been scheduled every ten minutes over the last ten minutes, which means late events can fall between two runs and never be checked. It now runs hourly over the last hour, still counting in ten-minute buckets. The offline tests could not have shown this, because the emulator has no ingestion delay. That is the reason to run detections in the real product as well as in CI.
+The replay showed events taking about seven minutes to arrive. DL-0005 (password spray) had been scheduled every ten minutes over the last ten minutes, which means late events can fall between two runs and never be checked. It was changed that evening to run hourly over the last hour, still counting in ten-minute buckets. That made the gap smaller but did not close it (see 30 December below). The offline tests could not have shown this, because the emulator has no ingestion delay (CI now simulates one). That is the reason to run detections in the real product as well as in CI.
 
 ## 21 December 2026: SOAR playbook live
 The [triage playbook](../../infra/sentinel/playbooks/README.md) was deployed at 22:04, and the next batch of eight incidents (numbers 51 to 58, created at 22:05) ran through it automatically.
@@ -43,6 +43,13 @@ The fix gives each run its own hour to report on, ending ten minutes before the 
 
 ## 22 December 2026: workspace taken down
 With the live runs recorded above, the workspace was permanently deleted. Nothing in the repo depended on it: the detections are tested in CI on every pull request, and [infra/sentinel](../../infra/sentinel/README.md) rebuilds the table, ingestion, rules, playbook and automation rule from scratch.
+
+## 30 December 2026: the late-event fix, corrected
+A review of every rule found that the change made to DL-0005 on 21 December was not enough, and that seven other rules had the same gap. Sentinel starts a scheduled run five minutes after its scheduled time. The replay measured about seven minutes of delay, so an event from the last minutes of an hour could arrive after its run had finished, and the next run started its look-back too late to see it.
+
+Every rule now looks back at least two hours and reports only the hour that ended ten minutes before it started, the design DL-0006 and DL-0010 already used. CI replays the schedule with every event arriving nine minutes late and checks that the counts do not change.
+
+These corrected versions are tested in CI only. The workspace had already been taken down, so the live results above are for the earlier versions.
 
 ## What this does and does not prove
 - **Proves:** the Bicep deploys cleanly, the custom table and ingestion pipeline work end to end, each rule's KQL runs in Sentinel itself (not only in the emulator), entity mapping and ATT&CK mapping are accepted, and each rule raises an incident on attack data.

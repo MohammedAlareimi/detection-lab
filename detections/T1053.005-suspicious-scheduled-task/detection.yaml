@@ -13,7 +13,7 @@ description: >
   no folder at all, which installers almost never do.
 author: Mohammed Alareimi
 created: 2026-12-21
-modified: 2026-12-21
+modified: 2026-12-30
 attack:
   tactics: [Persistence, PrivilegeEscalation, Execution]
   techniques: [T1053.005]
@@ -25,6 +25,8 @@ queries:
   sentinel:
     query: |
       LabWinEvent_CL
+      // Each run reports the hour ending ten minutes before it starts, so late events still count.
+      | where TimeGenerated > now() - 70m and TimeGenerated <= now() - 10m
       | where EventID == 4698
       | extend TaskName = tostring(EventData.TaskName),
           TaskContent = tostring(EventData.TaskContent),
@@ -44,7 +46,7 @@ queries:
           iff(NoPath, "program given with no folder; ", ""))
       | project TimeGenerated, Computer, CreatedBy, TaskName, Command, Arguments, Reason
     frequency: 1h
-    period: 1h
+    period: 2h
     trigger: {operator: gt, threshold: 0}
     entities:
       - {type: Host, column: Computer}
@@ -91,5 +93,11 @@ references:
   - https://redcanary.com/threat-detection-report/techniques/scheduled-task/
   - https://github.com/SigmaHQ/sigma/blob/master/rules/windows/builtin/security/win_security_susp_scheduled_task_creation.yml
 changelog:
+  - date: 2026-12-30
+    change: >
+      Late events are no longer missed. The rule looked back exactly as far as it ran, so an
+      event that reached Sentinel after its run had finished was never checked (the live run
+      measured about seven minutes of delay). Each run now looks back two hours and reports
+      the hour that ended ten minutes before it started, so every event is checked once.
   - date: 2026-12-21
     change: Created with three checks on the task's program. 4 of 4 attack tasks, 0 of 13 benign.
